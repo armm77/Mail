@@ -49,6 +49,8 @@ extern NSString *const MLErrorPrint;
 - (void)server:(MLServer *)server couldNot:(NSString *)what because:(NSString *)why;
 // They were brought back, with these numbers. They are seen when the mailbox is read again.
 - (void)server:(MLServer *)server left:(NSIndexSet *)uids in:(NSString *)path;
+// How many came to the inbox that nobody read; not those that Mail itself brought there.
+- (void)server:(MLServer *)server received:(NSUInteger)count;
 // New ones in the inbox, for the rules of the account: number -> MLLetter.
 - (void)server:(MLServer *)server arrived:(NSDictionary *)letters in:(NSString *)path;
 @end

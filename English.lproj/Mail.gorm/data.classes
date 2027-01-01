@@ -47,6 +47,7 @@
 	    "editSignatures:",
 	    "editRules:",
 	    "showMail:",
+	    "toggleSounds:",
 	    "newMessage:",
 	    "openDraft:"
 	);

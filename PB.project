@@ -7,6 +7,7 @@
         IMAGES = (Images/Mail.tiff, Images/CheckMail.tiff, Images/PreviousMessage.tiff, Images/NextMessage.tiff, Images/WriteMessage.tiff, Images/Reply.tiff, Images/ReplyAll.tiff, Images/Forward.tiff, Images/Send.tiff, Images/Attach.tiff, Images/DeleteMessage.tiff, Images/MoveMessage.tiff); 
         INTERFACES = (Mail.gorm, MailWindow.gorm, AccountPanel.gorm, ComposeWindow.gorm, MovePanel.gorm, SignaturePanel.gorm, RulesPanel.gorm, InfoPanel.gorm); 
         OTHER_LINKED = (Mail_main.m); 
+        OTHER_RESOURCES = (Sounds/Received.wav, Sounds/Sent.wav); 
         OTHER_SOURCES = (GNUmakefile.preamble, GNUmakefile.postamble, GNUmakefile, Engine/engine-qt.cpp, Engine/engine.c, MailInfo.plist); 
     }; 
     GNUSTEP_BUILDTOOL = gmake; 

@@ -15,6 +15,7 @@ el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
 - Escribir, responder, responder a todos y reenviar, con archivos adjuntos, borradores y una firma para cada cuenta
 - Marcar, borrar y mover los mensajes, uno o varios, también arrastrándolos a un buzón; lo movido se puede deshacer
 - Reglas que ordenan lo que llega, por el remitente, el destinatario o el asunto
+- El icono dice cuántos mensajes hay sin leer, y dos sonidos avisan de que llegó o se envió correo; se pueden apagar
 - Lo leído se queda en el equipo y se vuelve a ver sin conexión
 - Buscar mensajes por nombres y asuntos; ver todas las cabeceras o el código de un mensaje
 
@@ -131,6 +132,7 @@ Mail/
 ├── Engine/engine.c      — lo mismo, con WebKitGTK
 ├── English.lproj/       — las ventanas (.gorm)
 ├── Images/              — los iconos
+├── Sounds/              — lo que se oye al llegar o enviar correo
 ├── Screenshots/         — las capturas de esta página
 ├── PB.project           — el proyecto, para Builder
 ```

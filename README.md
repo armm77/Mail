@@ -15,6 +15,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
 - Write, reply, reply to all and forward, with attachments, drafts and a signature for each account
 - Mark, flag, delete and move the messages, one or many, also by dragging them to a mailbox; moves can be undone
 - Rules that put in order what arrives, by the sender, the receiver or the subject
+- The icon says how many messages are not read, and two sounds tell that mail arrived or was sent; they can be turned off
 - What was read stays in the computer, and is seen again without a connection
 - Look for messages by names and subjects; see all the headers or the source of a message
 
@@ -131,6 +132,7 @@ Mail/
 ├── Engine/engine.c      — the same, with WebKitGTK
 ├── English.lproj/       — the windows (.gorm)
 ├── Images/              — the icons
+├── Sounds/              — what is heard when mail arrives or is sent
 ├── Screenshots/         — the pictures of this page
 ├── PB.project           — the project, for Builder
 ```

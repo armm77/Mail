@@ -29,6 +29,10 @@
     NSTimer *_clock;
     // The copies of what was sent that are on their way.
     int _leaving;
+    // Without the number, and the number that it shows.
+    NSImage *_icon;
+    NSUInteger _unread;
+    NSMutableDictionary *_sounds;
 }
 
 static NSString *Place(void) {
@@ -37,6 +41,7 @@ static NSString *Place(void) {
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     _servers = [NSMutableArray array], _writing = [NSMutableArray array];
+    [[NSUserDefaults standardUserDefaults] registerDefaults:@{ @"PlaySounds" : @YES }];
     [[NSFileManager defaultManager] createDirectoryAtPath:Place() withIntermediateDirectories:YES attributes:@{ NSFilePosixPermissions : @0700 } error:NULL];
     _window = [MLWindow new];
     _window.owner = self;
@@ -115,6 +120,65 @@ static NSString *Place(void) {
     return YES;
 }
 
+// MARK: - What is told without looking at the window
+
+// On the icon, those of the inboxes that are not read.
+- (void)windowCounts {
+    NSUInteger all = 0;
+    for (MLServer *s in _servers) for (MLMailbox *box in [s.store mailboxes]) if ([box.use isEqualToString:@"inbox"]) all += box.unread;
+    if (all == _unread) return;
+    _unread = all;
+    if (!_icon) _icon = [NSImage imageNamed:@"Mail"];
+    if (!_icon) return;
+    NSSize size = [_icon size];
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(64, 64)];
+    [image lockFocus];
+    [_icon drawAtPoint:NSMakePoint(floor((64 - size.width) / 2), floor((64 - size.height) / 2)) fromRect:NSMakeRect(0, 0, size.width, size.height) operation:NSCompositeSourceOver fraction:1];
+    if (all) {
+        NSString *text = all > 999 ? @"999+" : [NSString stringWithFormat:@"%lu", (unsigned long)all];
+        NSDictionary *how = @{ NSFontAttributeName : [NSFont boldSystemFontOfSize:11], NSForegroundColorAttributeName : [NSColor whiteColor] };
+        NSSize words = [text sizeWithAttributes:how];
+        CGFloat wide = MAX(17, ceil(words.width) + 9);
+        NSRect r = NSMakeRect(61 - wide, 44, wide, 17);
+        [[NSColor colorWithCalibratedWhite:0 alpha:.35] set];
+        [[NSBezierPath bezierPathWithRoundedRect:NSOffsetRect(r, 1, -1) xRadius:8.5 yRadius:8.5] fill];
+        [[NSColor whiteColor] set];
+        [[NSBezierPath bezierPathWithRoundedRect:r xRadius:8.5 yRadius:8.5] fill];
+        [[NSColor colorWithCalibratedRed:.72 green:.08 blue:.08 alpha:1] set];
+        [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(r, 1.5, 1.5) xRadius:7 yRadius:7] fill];
+        [text drawAtPoint:NSMakePoint(round(NSMidX(r) - words.width / 2), round(NSMidY(r) - words.height / 2)) withAttributes:how];
+    }
+    // In points: what is drawn in an image is lost when AppKit copies it.
+    NSBitmapImageRep *points = [[NSBitmapImageRep alloc] initWithFocusedViewRect:NSMakeRect(0, 0, 64, 64)];
+    [image unlockFocus];
+    if (!points) return;
+    image = [[NSImage alloc] initWithSize:NSMakeSize(64, 64)];
+    [image addRepresentation:points];
+    [NSApp setApplicationIconImage:image];
+}
+
+- (void)windowReceives { [self _play:@"Received"]; }
+
+- (void)_play:(NSString *)name {
+    if (![[NSUserDefaults standardUserDefaults] boolForKey:@"PlaySounds"]) return;
+    if (!_sounds) _sounds = [NSMutableDictionary dictionary];
+    NSSound *sound = _sounds[name];
+    NSString *path = sound ? nil : [[NSBundle mainBundle] pathForResource:name ofType:@"wav"];
+    if (path) sound = [[NSSound alloc] initWithContentsOfFile:path byReference:NO];
+    if (!sound) return;
+    _sounds[name] = sound;
+    // While it sounds already it is not heard twice: two accounts can receive at once.
+    [sound play];
+}
+
+- (void)toggleSounds:(id)sender {
+    NSUserDefaults *saved = [NSUserDefaults standardUserDefaults];
+    BOOL on = ![saved boolForKey:@"PlaySounds"];
+    [saved setBool:on forKey:@"PlaySounds"];
+    [saved synchronize];
+    if (on) [self _play:@"Received"];
+}
+
 - (void)windowTrusts:(MLServer *)server print:(NSString *)print { server.account.trusted = print; [self _save]; }
 
 - (void)composeTrusts:(MLServer *)server print:(NSString *)print { server.account.outTrusted = print; [self _save]; }
@@ -162,6 +226,7 @@ static NSString *Place(void) {
 - (void)composeEnded:(MLCompose *)compose { [_writing performSelector:@selector(removeObject:) withObject:compose afterDelay:0]; }
 
 - (void)compose:(MLCompose *)compose sent:(NSData *)raw by:(MLServer *)server {
+    [self _play:@"Sent"];
     for (MLServer *s in _servers) {
         NSDictionary *places = [s.store placesOf:compose.answers];
         for (NSString *path in places) [s mark:MLMarkAnswered as:YES messages:places[path] of:path];
@@ -254,6 +319,10 @@ static NSString *Place(void) {
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     SEL a = [item action];
+    if (sel_isEqual(a, @selector(toggleSounds:))) {
+        NSString *title = [[NSUserDefaults standardUserDefaults] boolForKey:@"PlaySounds"] ? @"Turn Sounds Off" : @"Turn Sounds On";
+        if (![[item title] isEqualToString:title]) [item setTitle:title];
+    }
     return [_servers count] || (!sel_isEqual(a, @selector(removeAccount:)) && !sel_isEqual(a, @selector(editAccount:)) && !sel_isEqual(a, @selector(editSignatures:)) && !sel_isEqual(a, @selector(editRules:)) && !sel_isEqual(a, @selector(newMessage:)) && !sel_isEqual(a, @selector(openDraft:)));
 }
 @end

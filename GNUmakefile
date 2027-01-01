@@ -66,7 +66,9 @@ Mail_RESOURCE_FILES = \
 	Images/Send.tiff \
 	Images/Attach.tiff \
 	Images/DeleteMessage.tiff \
-	Images/MoveMessage.tiff
+	Images/MoveMessage.tiff \
+	Sounds/Received.wav \
+	Sounds/Sent.wav
 
 Mail_LANGUAGES = English
 Mail_LOCALIZED_RESOURCE_FILES = \

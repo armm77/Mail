@@ -693,12 +693,15 @@ static NSArray *Summaries(clist *result) {
         MLMailbox *now = [self->_store mailboxAtPath:path];
         if (now.validity != validity || now.ruled < 0 || now.ruled >= top) return;
         NSMutableDictionary *good = [NSMutableDictionary dictionary];
+        NSUInteger unread = 0;
         for (MLSummary *m in [self->_store summariesIn:now after:now.ruled]) {
             if (m.uid > top || [self->_store wasBrought:m]) continue;
+            unread += !m.isRead && !m.isDeleted;
             if (letters[@(m.uid)]) good[@(m.uid)] = letters[@(m.uid)];
         }
         [self->_store setRuled:top of:now];
         if ([good count]) [d server:self arrived:good in:path];
+        if (unread) [d server:self received:unread];
     }];
 }
 

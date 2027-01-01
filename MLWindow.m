@@ -139,6 +139,7 @@ static NSString *const Letters = @"MLMessagesPboardType";
     if (chosen >= 0) [boxTable selectRowIndexes:[NSIndexSet indexSetWithIndex:chosen] byExtendingSelection:NO];
     else [boxTable deselectAll:nil];
     _filling = NO;
+    [_owner windowCounts];
     // At first, the letters that arrive.
     if (chosen < 0 && !_server) for (MLRow *row in rows) if ([row.box.use isEqualToString:@"inbox"]) { [self _open:row]; [self _fill]; break; }
 }
@@ -407,6 +408,8 @@ static NSString *const Letters = @"MLMessagesPboardType";
     [self _fill];
     if (server == _server && [path isEqualToString:_path]) { [self _list]; if (![_chosen count] && _uid) [self _read]; }
 }
+
+- (void)server:(MLServer *)server received:(NSUInteger)count { [_owner windowReceives]; }
 
 - (void)applyRules:(id)sender {
     NSIndexSet *uids = _chosen;

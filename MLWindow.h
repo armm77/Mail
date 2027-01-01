@@ -11,6 +11,9 @@
 // In a window of its own.
 - (void)windowWrites:(MLDraft *)draft from:(MLServer *)server;
 - (NSArray *)addresses;
+// The mailboxes, or how many messages of them are not read, could have changed.
+- (void)windowCounts;
+- (void)windowReceives;
 @end
 
 // The window of the mail: the mailboxes of all the accounts, the messages of one and the one that is read.
