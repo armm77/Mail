@@ -7,7 +7,11 @@
 @end
 
 // The application: its accounts and what is done with them.
-@interface MLController : NSObject
+@interface MLController : NSObject {
+    IBOutlet NSWindow *infoPanel;
+    IBOutlet NSTextField *versionText, *copyrightText;
+}
+- (IBAction)showInfoPanel:(id)sender;
 - (void)showMail:(id)sender;
 - (void)addAccount:(id)sender;
 - (void)removeAccount:(id)sender;

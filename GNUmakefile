@@ -76,7 +76,8 @@ Mail_LOCALIZED_RESOURCE_FILES = \
 	ComposeWindow.gorm \
 	MovePanel.gorm \
 	SignaturePanel.gorm \
-	RulesPanel.gorm
+	RulesPanel.gorm \
+	InfoPanel.gorm
 
 Mail_PRINCIPAL_CLASS = MLApplication
 Mail_MAIN_MODEL_FILE = Mail.gorm

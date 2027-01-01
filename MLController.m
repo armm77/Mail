@@ -54,6 +54,16 @@ static NSString *Place(void) {
 }
 
 - (void)applicationWillTerminate:(NSNotification *)notification { for (MLServer *s in _servers) [s stop]; }
+- (void)showInfoPanel:(id)sender {
+    if (!infoPanel) {
+        if (![NSBundle loadNibNamed:@"InfoPanel" owner:self]) return;
+        NSDictionary *info = [[NSBundle mainBundle] infoDictionary];
+        [versionText setStringValue:[NSString stringWithFormat:@"Release %@", info[@"ApplicationRelease"]]];
+        [copyrightText setStringValue:info[@"Copyright"] ?: @""];
+        [infoPanel center];
+    }
+    [infoPanel makeKeyAndOrderFront:nil];
+}
 - (void)showMail:(id)sender { [_window show]; }
 - (void)_look:(NSTimer *)timer { for (MLServer *s in _servers) if ([s.password length]) [s readMailbox:@"INBOX"]; }
 
