@@ -19,6 +19,11 @@ static NSData *Guarded(NSString *html, BOOL pictures) {
     NSString *rules = [NSString stringWithFormat:@"<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; "
         @"img-src cid: data:%@; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'%@\"><meta name=\"referrer\" content=\"no-referrer\">",
         pictures ? @" https:" : @"", pictures ? @"; upgrade-insecure-requests" : @""];
+    // What could reach somebody without asking for anything, like the preconnect of a link, is not for those rules: the
+    // name is changed, here and inside of others, and nothing is taken out that could join what was apart.
+    static NSRegularExpression *reaches;
+    if (!reaches) reaches = [NSRegularExpression regularExpressionWithPattern:@"<(?=(?:link|iframe|frame|frameset|object|embed|portal|fencedframe)\\b)" options:NSRegularExpressionCaseInsensitive error:NULL];
+    html = [reaches stringByReplacingMatchesInString:html options:0 range:NSMakeRange(0, [html length]) withTemplate:@"<x-"];
     // The kind of document stays the first, because it changes how it is drawn.
     NSUInteger at = 0;
     NSRange type = [html rangeOfString:@"^\\s*<!doctype[^>]*>" options:NSRegularExpressionSearch | NSCaseInsensitiveSearch];

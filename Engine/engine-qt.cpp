@@ -12,6 +12,7 @@
 // News: ready, plug WINDOW, focus, hover ADDRESS, link ADDRESS.
 
 #include <QtWidgets>
+#include <QNetworkProxy>
 #include <QQuickWidget>
 #include <QtWebEngineCore>
 #include <QtWebEngineWidgets>
@@ -38,6 +39,10 @@ static QHash<QString, Part> parts;
 static QByteArray page;
 static int number;
 static bool pictures;
+
+// Until the person wants pictures for the first time there is no way out. The guard does not see what only connects, and
+// that already tells somebody that the message was opened. Mail takes it out of the page too: this is in case it fails.
+static void closeWayOut() { QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", 1)); }
 
 // Whatever the page says of itself, this is the last word.
 class Guard : public QWebEngineUrlRequestInterceptor {
@@ -155,6 +160,8 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
 
+    closeWayOut();
+    bool closed = true;
     // Without a name it is only in memory.
     QWebEngineProfile profile;
     Guard guard;
@@ -207,6 +214,12 @@ int main(int argc, char *argv[]) {
                 pictures = part[2] == "1";
                 page = QByteArray::fromBase64(part[3]);
                 web->load(QUrl("message:" + QString::number(number)));
+                // Chromium knows that it is open when it has already failed once.
+                if (pictures && closed) {
+                    closed = false;
+                    QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
+                    for (int wait : { 300, 1200 }) QTimer::singleShot(wait, web, [web, shown = number] { if (shown == number) web->triggerAction(QWebEnginePage::Reload); });
+                }
             } else if (order == "edit" && part.size() > 1)
                 web->triggerAction(part[1] == "Copy" ? QWebEnginePage::Copy : QWebEnginePage::SelectAll);
         }
