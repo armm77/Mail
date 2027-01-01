@@ -18,5 +18,6 @@
 - (void)editAccount:(id)sender;
 - (void)newMessage:(id)sender;
 - (void)openDraft:(id)sender;
+- (void)editPictures:(id)sender;
 - (void)toggleSounds:(id)sender;
 @end

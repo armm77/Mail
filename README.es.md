@@ -11,7 +11,7 @@ el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
 
 - Varias cuentas en una ventana, por IMAP y SMTP, siempre con la conexión cifrada
 - Los mensajes escritos como una página se ven así, sin ejecutar programas que traigan dentro y sin pedir imágenes a
-  nadie hasta que tú lo digas
+  nadie hasta que tú lo digas, para un mensaje o siempre para un dominio
 - Escribir, responder, responder a todos y reenviar, con archivos adjuntos, borradores y una firma para cada cuenta
 - Marcar, borrar y mover los mensajes, uno o varios, también arrastrándolos a un buzón; lo movido se puede deshacer
 - Reglas que ordenan lo que llega, por el remitente, el destinatario o el asunto
@@ -119,6 +119,8 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 - La búsqueda mira los nombres y los asuntos, no las palabras de dentro de los mensajes.
 - Solo escribe texto sin formato.
 - Las reglas solo actúan con Mail abierto; lo que llegó antes se ordena al abrirlo.
+- Las imágenes de un dominio se ven según la dirección que dice el mensaje. Si tu servidor la marca como falsa
+  (`dmarc=fail`), o está en el correo basura, no se ven; no todos los servidores la marcan.
 - No hay libreta de direcciones, y los mensajes no se firman ni se cifran digitalmente.
 
 ---

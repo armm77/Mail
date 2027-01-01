@@ -2,6 +2,7 @@
 #import "MLWindow.h"
 #import "MLMessage.h"
 #import "MLPage.h"
+#import "MLPictures.h"
 #import "MLMovePanel.h"
 #import "MLText.h"
 
@@ -477,8 +478,9 @@ static NSString *People(MLMessage *m, NSString *header) {
     [textView setFont:_source ? [NSFont userFixedPitchFontOfSize:12] : [NSFont userFontOfSize:12]];
     [textView scrollRangeToVisible:NSMakeRange(0, 0)];
     BOOL web = _page && [m.html length] && !_plain && !_source && !_headers;
-    [picturesButton setHidden:!web || _pictures || !MLPageHasOutside(m.html)];
-    if (web) [_page showMessage:m pictures:_pictures];
+    BOOL pictures = _pictures || (web && ![self _isJunk] && [MLPictures areShownIn:m]);
+    [picturesButton setHidden:!web || pictures || !MLPageHasOutside(m.html)];
+    if (web) [_page showMessage:m pictures:pictures];
     [_page setHidden:!web];
     [self _status];
 }
@@ -511,6 +513,25 @@ static NSString *People(MLMessage *m, NSString *header) {
 - (void)toggleSource:(id)sender { _source = !_source, _headers = NO; [self _showMessage:_message]; }
 - (void)togglePlain:(id)sender { _plain = !_plain, _source = _headers = NO; [self _showMessage:_message]; }
 - (void)showPictures:(id)sender { _pictures = YES; [self _showMessage:_message]; }
+
+// There nobody is believed.
+- (BOOL)_isJunk {
+    for (MLMailbox *box in [_server.store mailboxes]) if ([box.path isEqualToString:_path]) return [box.use isEqualToString:@"junk"];
+    return NO;
+}
+
+- (void)toggleDomainPictures:(id)sender {
+    NSString *domain = [MLPictures domainOf:_message], *kept = [MLPictures domainFor:domain];
+    if (!domain) { NSBeep(); return; }
+    NSMutableArray *all = [[MLPictures domains] mutableCopy];
+    if (kept) [all removeObject:kept]; else [all addObject:domain];
+    [MLPictures setDomains:all];
+    // The person is looking at this one, and has just said it.
+    _pictures = !kept;
+    [self _showMessage:_message];
+}
+
+- (void)picturesChanged { _pictures = NO; [self _showMessage:_message]; }
 
 // MARK: - To write
 
@@ -570,6 +591,12 @@ static NSString *People(MLMessage *m, NSString *header) {
     if (sel_isEqual(a, @selector(toggleSource:))) [item setState:_source];
     if (sel_isEqual(a, @selector(togglePlain:))) { [item setState:_plain]; return _page && [_message.html length]; }
     if (sel_isEqual(a, @selector(showPictures:))) return ![picturesButton isHidden];
+    if (sel_isEqual(a, @selector(toggleDomainPictures:))) {
+        NSString *domain = [MLPictures domainOf:_message], *kept = [MLPictures domainFor:domain];
+        NSString *title = kept ? [@"Stop Showing Pictures from " stringByAppendingString:kept] : [@"Always Show Pictures from " stringByAppendingString:domain ?: @"Domain"];
+        if (![[item title] isEqualToString:title]) [item setTitle:title];
+        return domain && _page;
+    }
     if (sel_isEqual(a, @selector(reply:)) || sel_isEqual(a, @selector(replyToAll:)) || sel_isEqual(a, @selector(forward:))) return _message != nil;
     if (sel_isEqual(a, @selector(deleteMessages:)) || sel_isEqual(a, @selector(moveMessages:)) || sel_isEqual(a, @selector(toggleFlag:))) return [_chosen count] > 0;
     if (sel_isEqual(a, @selector(applyRules:))) return [_chosen count] > 0 && [_server.account.rules count];

@@ -32,6 +32,7 @@ Mail_OBJC_FILES = \
 	MLSignaturePanel.m \
 	MLRule.m \
 	MLRulesPanel.m \
+	MLPictures.m \
 	MLController.m \
 	Mail_main.m
 
@@ -52,6 +53,7 @@ Mail_HEADER_FILES = \
 	MLSignaturePanel.h \
 	MLRule.h \
 	MLRulesPanel.h \
+	MLPictures.h \
 	MLController.h
 
 Mail_RESOURCE_FILES = \
@@ -79,6 +81,7 @@ Mail_LOCALIZED_RESOURCE_FILES = \
 	MovePanel.gorm \
 	SignaturePanel.gorm \
 	RulesPanel.gorm \
+	PicturesPanel.gorm \
 	InfoPanel.gorm
 
 Mail_PRINCIPAL_CLASS = MLApplication

@@ -1,0 +1,23 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	);
+	Super = NSObject;
+    };
+    MLPicturesPanel = {
+	Actions = (
+	    "addDomain:",
+	    "removeDomain:",
+	    "ok:",
+	    "cancel:"
+	);
+	Outlets = (
+	    window,
+	    domainTable,
+	    domainField,
+	    removeButton
+	);
+	Super = NSObject;
+    };
+}

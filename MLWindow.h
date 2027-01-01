@@ -33,6 +33,7 @@
 - (void)show;
 - (void)setServers:(NSArray *)servers;
 - (void)rulesChanged;
+- (void)picturesChanged;
 // Of who wrote the message that is read, or nil.
 @property (readonly) NSString *address;
 - (IBAction)checkMail:(id)sender;
@@ -58,4 +59,6 @@
 - (IBAction)togglePlain:(id)sender;
 // Those that the message asks for to somebody.
 - (IBAction)showPictures:(id)sender;
+// Of the domain of who wrote it, from now on or not any more.
+- (IBAction)toggleDomainPictures:(id)sender;
 @end

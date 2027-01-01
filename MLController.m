@@ -5,6 +5,7 @@
 #import "MLCompose.h"
 #import "MLSignaturePanel.h"
 #import "MLRulesPanel.h"
+#import "MLPictures.h"
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -316,6 +317,8 @@ static NSString *Place(void) {
 - (void)editRules:(id)sender {
     if ([_servers count] && [MLRulesPanel changeRulesOf:_servers first:_window.server from:_window.address]) [self _save], [_window rulesChanged];
 }
+
+- (void)editPictures:(id)sender { if ([MLPicturesPanel changeDomains]) [_window picturesChanged]; }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     SEL a = [item action];

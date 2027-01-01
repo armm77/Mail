@@ -11,7 +11,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
 
 - Several accounts in one window, by IMAP and SMTP, always with an encrypted connection
 - Messages written as a page are seen as such, without programs inside and without asking for pictures to anybody
-  until you say so
+  until you say so, for one message or always for a domain
 - Write, reply, reply to all and forward, with attachments, drafts and a signature for each account
 - Mark, flag, delete and move the messages, one or many, also by dragging them to a mailbox; moves can be undone
 - Rules that put in order what arrives, by the sender, the receiver or the subject
@@ -119,6 +119,8 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 - The search looks at the names and the subjects, not at the words inside the messages.
 - It writes plain text only.
 - The rules work only while Mail is open; what arrived before is put in order when it opens.
+- The pictures of a domain are shown by the address that the message says. If your server marks it as false
+  (`dmarc=fail`), or it is in the junk, they are not; not all the servers mark it.
 - There is no address book, and messages are neither signed nor encrypted.
 
 ---
