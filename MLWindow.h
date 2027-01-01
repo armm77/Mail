@@ -45,6 +45,8 @@
 - (IBAction)nextMessage:(id)sender;
 // Of the messages that are chosen, one or many.
 - (IBAction)deleteMessages:(id)sender;
+// That of the account of the mailbox that is chosen.
+- (IBAction)emptyTrash:(id)sender;
 - (IBAction)moveMessages:(id)sender;
 - (IBAction)markRead:(id)sender;
 - (IBAction)markUnread:(id)sender;

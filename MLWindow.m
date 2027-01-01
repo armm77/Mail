@@ -297,12 +297,40 @@ static NSString *const Letters = @"MLMessagesPboardType";
 
 - (NSString *)_count:(NSUInteger)n { return n == 1 ? @"the message" : [NSString stringWithFormat:@"the %lu messages", (unsigned long)n]; }
 
+- (NSString *)_trashOf:(MLServer *)server {
+    NSString *trash = nil;
+    for (MLMailbox *box in [server.store mailboxes]) if (box.canOpen && [box.use isEqualToString:@"trash"]) trash = box.path;
+    return trash;
+}
+
+- (void)emptyTrash:(id)sender {
+    MLServer *server = _server;
+    NSString *trash = [self _trashOf:server];
+    if (!trash) { NSBeep(); return; }
+    [server lookAtAllOf:trash then:^(NSIndexSet *uids, unsigned validity) {
+        if (!uids) [self performSelector:@selector(_sorry:) withObject:@"The Trash could not be read, and nothing was deleted." afterDelay:0];
+        else if (![uids count]) [self performSelector:@selector(_sorry:) withObject:[NSString stringWithFormat:@"The Trash of %@ is empty.", server.account.name] afterDelay:0];
+        else [self performSelector:@selector(_empty:) withObject:@[ server, trash, uids, @(validity) ] afterDelay:0];
+    }];
+}
+
+- (void)_empty:(NSArray *)what {
+    MLServer *server = what[0];
+    NSString *trash = what[1];
+    NSIndexSet *uids = what[2];
+    if (NSRunAlertPanel(@"Empty Trash", @"Delete for ever %@ in the Trash of %@? This cannot be undone.", @"Cancel", @"Empty", nil, [self _count:[uids count]], server.account.name) != NSAlertAlternateReturn) return;
+    // The account may have been removed meanwhile.
+    if (![_servers containsObject:server]) return;
+    [server eraseAll:uids of:trash validity:[what[3] unsignedIntValue]];
+    [self _fill];
+    if (server == _server && [trash isEqualToString:_path]) { [self _list]; if (![_chosen count]) [self _read]; }
+}
+
 - (void)deleteMessages:(id)sender {
     NSIndexSet *uids = _chosen;
     if (![uids count] || !_path) { NSBeep(); return; }
     MLServer *server = _server;
-    NSString *path = _path, *trash = nil;
-    for (MLMailbox *box in [server.store mailboxes]) if (box.canOpen && [box.use isEqualToString:@"trash"]) trash = box.path;
+    NSString *path = _path, *trash = [self _trashOf:server];
     if (trash && ![trash isEqualToString:path]) { [self _move:uids to:trash called:@"Delete"]; return; }
     // From there they do not come back.
     if (NSRunAlertPanel(@"Delete", @"%@Delete %@ for ever?", @"Cancel", @"Delete", nil, trash ? @"" : @"This account has no Trash. ", [self _count:[uids count]]) != NSAlertAlternateReturn) return;
@@ -610,6 +638,7 @@ static NSString *People(MLMessage *m, NSString *header) {
     }
     if (sel_isEqual(a, @selector(reply:)) || sel_isEqual(a, @selector(replyToAll:)) || sel_isEqual(a, @selector(forward:))) return _message != nil;
     if (sel_isEqual(a, @selector(deleteMessages:)) || sel_isEqual(a, @selector(moveMessages:)) || sel_isEqual(a, @selector(toggleFlag:))) return [_chosen count] > 0;
+    if (sel_isEqual(a, @selector(emptyTrash:))) return [self _trashOf:_server] != nil;
     if (sel_isEqual(a, @selector(applyRules:))) return [_chosen count] > 0 && [_server.account.rules count];
     if (sel_isEqual(a, @selector(markRead:)) || sel_isEqual(a, @selector(markUnread:))) {
         for (MLSummary *m in [self _these]) if (m.isRead != sel_isEqual(a, @selector(markRead:))) return YES;

@@ -354,9 +354,12 @@ static struct mailimap_flag *Flag(MLMark mark) {
     there:(int (^)(struct mailimap_set *))there then:(void (^)(void))then {
     // Only those that change.
     uids = [_store setMark:mark to:on of:uids in:box];
-    if (![uids count]) return;
+    if ([uids count]) [self _apply:uids of:box validity:box.validity mark:mark as:on doing:doing couldNot:what there:there then:then];
+}
+
+- (void)_apply:(NSIndexSet *)uids of:(MLMailbox *)box validity:(unsigned)validity mark:(MLMark)mark as:(BOOL)on doing:(NSString *)doing couldNot:(NSString *)what
+    there:(int (^)(struct mailimap_set *))there then:(void (^)(void))then {
     NSString *path = box.path;
-    unsigned validity = box.validity;
     [_bell lock]; _changes++; [_bell unlock];
     [self _later:^{
         NSMutableIndexSet *left = [uids mutableCopy];
@@ -484,6 +487,43 @@ static void Note(MLMove *move, unsigned validity, struct mailimap_set *before, s
 - (void)eraseMessages:(NSIndexSet *)uids of:(NSString *)path {
     MLMailbox *box = [_store mailboxAtPath:path];
     if (box) [self _change:uids of:box mark:MLMarkDeleted as:YES doing:@"Deleting" couldNot:@"deleted" there:^(struct mailimap_set *set) { return [self _erase:set]; } then:nil];
+}
+
+- (void)lookAtAllOf:(NSString *)path then:(void (^)(NSIndexSet *, unsigned))then {
+    // After the changes that were ordered before: those that go to it are already there.
+    [self _later:^{
+        NSMutableIndexSet *uids = nil;
+        unsigned validity = 0;
+        [self _doing:[NSString stringWithFormat:@"Looking at %@", MLMailboxName(path)]];
+        if ([self _open:path again:YES]) {
+            unsigned exists = self->_imap->imap_selection_info ? self->_imap->imap_selection_info->sel_exists : 0;
+            BOOL erases = mailimap_has_uidplus(self->_imap);
+            validity = self->_box.validity;
+            uids = [NSMutableIndexSet indexSet];
+            if (exists) {
+                clist *result = NULL;
+                struct mailimap_set *set = mailimap_set_new_interval(1, 0);
+                struct mailimap_fetch_type *type = Wanted(NO);
+                int code = mailimap_fetch(self->_imap, set, type, &result);
+                mailimap_set_free(set), mailimap_fetch_type_free(type);
+                if (code != MAILIMAP_NO_ERROR) { uids = nil; [self _fail:MLErrorNetwork because:[NSString stringWithFormat:@"%@ could not be read.", MLMailboxName(path)] more:nil]; }
+                else {
+                    // Without UIDPLUS those that were erased are still there, and are not shown.
+                    for (MLSummary *m in Summaries(result)) if (erases || !m.isDeleted) [uids addIndex:m.uid];
+                    mailimap_fetch_list_free(result);
+                }
+            }
+        }
+        [self _say:^(id<MLServerDelegate> d) { then(uids, validity); }];
+    } urgent:YES];
+}
+
+- (void)eraseAll:(NSIndexSet *)uids of:(NSString *)path validity:(unsigned)validity {
+    MLMailbox *box = [_store mailboxAtPath:path];
+    if (!box || ![uids count]) return;
+    if (box.validity == validity) [_store setMark:MLMarkDeleted to:YES of:uids in:box];
+    [self _apply:[uids copy] of:box validity:validity mark:MLMarkDeleted as:YES doing:[@"Emptying " stringByAppendingString:MLMailboxName(path)] couldNot:@"deleted"
+        there:^(struct mailimap_set *set) { return [self _erase:set]; } then:nil];
 }
 
 // MARK: - The messages of one

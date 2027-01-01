@@ -14,6 +14,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
   until you say so, for one message or always for a domain
 - Write, reply, reply to all and forward, with attachments, drafts and a signature for each account
 - Mark, flag, delete and move the messages, one or many, also by dragging them to a mailbox; moves can be undone
+- Empty the Trash, after asking
 - Rules that put in order what arrives, by the sender, the receiver or the subject
 - The icon says how many messages are not read, and two sounds tell that mail arrived or was sent; they can be turned off
 - What was read stays in the computer, and is seen again without a connection

@@ -14,6 +14,7 @@ el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
   nadie hasta que tú lo digas, para un mensaje o siempre para un dominio
 - Escribir, responder, responder a todos y reenviar, con archivos adjuntos, borradores y una firma para cada cuenta
 - Marcar, borrar y mover los mensajes, uno o varios, también arrastrándolos a un buzón; lo movido se puede deshacer
+- Vaciar la papelera, con una pregunta antes
 - Reglas que ordenan lo que llega, por el remitente, el destinatario o el asunto
 - El icono dice cuántos mensajes hay sin leer, y dos sonidos avisan de que llegó o se envió correo; se pueden apagar
 - Lo leído se queda en el equipo y se vuelve a ver sin conexión

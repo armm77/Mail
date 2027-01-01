@@ -81,6 +81,10 @@ extern NSString *const MLErrorPrint;
 - (MLMove *)undoMove:(MLMove *)move;
 // For ever.
 - (void)eraseMessages:(NSIndexSet *)uids of:(NSString *)path;
+// To empty one: first all that there is in the server now, seen here or not, and which mailbox it was; nil if it could
+// not be. Then only those are erased: what arrives meanwhile stays.
+- (void)lookAtAllOf:(NSString *)path then:(void (^)(NSIndexSet *uids, unsigned validity))then;
+- (void)eraseAll:(NSIndexSet *)uids of:(NSString *)path validity:(unsigned)validity;
 // The changes that the server does not know yet.
 @property (readonly) NSUInteger changes;
 - (void)stop;
