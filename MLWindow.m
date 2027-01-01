@@ -550,8 +550,19 @@ static NSString *People(MLMessage *m, NSString *header) {
     // The rest could open anything of this computer.
     if (![@[ @"http", @"https" ] containsObject:kind ?: @""]) { NSBeep(); return; }
     NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
-    if (![workspace getBestAppInRole:nil forScheme:kind]) NSRunAlertPanel(@"Mail", @"There is no browser to open:\n%@", @"OK", nil, nil, address);
-    else [workspace openURL:[NSURL URLWithString:address]];
+    NSURL *url = [NSURL URLWithString:address];
+    NSString *host = [url host], *browser = [[workspace getBestAppInRole:nil forScheme:kind] stringByDeletingPathExtension];
+    // The long ones carry letters that say nothing to a person.
+    NSString *seen = [address length] > 200 ? [[address substringToIndex:200] stringByAppendingString:@"..."] : address;
+    if (![host length]) { NSBeep(); return; }
+    if (!browser) {
+        NSRunAlertPanel(@"Open Link", @"There is no browser to open it. Install one, like WebBrowser, in an Applications directory.\n\n%@", @"OK", nil, nil, seen);
+        return;
+    }
+    // What the message says of a link may be false: this is where it really goes.
+    if (NSRunAlertPanel(@"Open Link", @"This link goes to:\n\n%@\n\nOpen it in %@ only if you trust it.%@\n\n%@", @"Cancel", @"Open", nil, host, browser,
+        [kind isEqualToString:@"http"] ? @" The connection is not encrypted." : @"", seen) != NSAlertAlternateReturn) return;
+    if (![workspace openURL:url]) NSRunAlertPanel(@"Open Link", @"%@ could not be opened.", @"OK", nil, nil, browser);
 }
 
 - (void)pageEnded:(MLPage *)page {

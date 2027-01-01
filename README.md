@@ -17,6 +17,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
 - Rules that put in order what arrives, by the sender, the receiver or the subject
 - The icon says how many messages are not read, and two sounds tell that mail arrived or was sent; they can be turned off
 - What was read stays in the computer, and is seen again without a connection
+- Before a link is opened in the browser, Mail says where it really goes and asks
 - Look for messages by names and subjects; see all the headers or the source of a message
 
 ---

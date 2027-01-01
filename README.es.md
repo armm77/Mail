@@ -17,6 +17,7 @@ el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
 - Reglas que ordenan lo que llega, por el remitente, el destinatario o el asunto
 - El icono dice cuántos mensajes hay sin leer, y dos sonidos avisan de que llegó o se envió correo; se pueden apagar
 - Lo leído se queda en el equipo y se vuelve a ver sin conexión
+- Antes de abrir un enlace en el navegador, Mail dice a dónde va de verdad y pregunta
 - Buscar mensajes por nombres y asuntos; ver todas las cabeceras o el código de un mensaje
 
 ---
