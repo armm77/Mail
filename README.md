@@ -11,7 +11,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
 
 - Several accounts in one window, by IMAP and SMTP, always with an encrypted connection
 - Messages written as a page are seen as such, without programs inside and without asking for pictures to anybody
-  until you say so, for one message or always for a domain
+  until you say so, for one message, always for a domain or for all
 - Write, reply, reply to all and forward, with attachments, drafts and a signature for each account
 - Mark, flag, delete and move the messages, one or many, also by dragging them to a mailbox; moves can be undone
 - Empty the Trash, after asking

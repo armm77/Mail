@@ -507,7 +507,8 @@ static NSString *People(MLMessage *m, NSString *header) {
     [textView scrollRangeToVisible:NSMakeRange(0, 0)];
     BOOL web = _page && [m.html length] && !_plain && !_source && !_headers;
     BOOL pictures = _pictures || (web && ![self _isJunk] && [MLPictures areShownIn:m]);
-    [picturesButton setHidden:!web || pictures || !MLPageHasOutside(m.html)];
+    [picturesPopUp setHidden:!web || pictures || !MLPageHasOutside(m.html)];
+    if (![picturesPopUp isHidden]) [self _fillPictures];
     if (web) [_page showMessage:m pictures:pictures];
     [_page setHidden:!web];
     [self _status];
@@ -541,6 +542,37 @@ static NSString *People(MLMessage *m, NSString *header) {
 - (void)toggleSource:(id)sender { _source = !_source, _headers = NO; [self _showMessage:_message]; }
 - (void)togglePlain:(id)sender { _plain = !_plain, _source = _headers = NO; [self _showMessage:_message]; }
 - (void)showPictures:(id)sender { _pictures = YES; [self _showMessage:_message]; }
+
+// What the button offers for the message that is read. The first one is its title.
+- (void)_fillPictures {
+    NSString *domain = [MLPictures domainOf:_message];
+    NSMenu *menu = [picturesPopUp menu];
+    [picturesPopUp removeAllItems];
+    [picturesPopUp setAutoenablesItems:NO];
+    [menu addItemWithTitle:@"Show Pictures" action:NULL keyEquivalent:@""];
+    [menu addItemWithTitle:@"This Time" action:@selector(showPictures:) keyEquivalent:@""];
+    // Not when it is allowed already, and is not shown because of something else.
+    if (domain && ![MLPictures areOfAll] && ![MLPictures domainFor:domain]) [menu addItemWithTitle:[@"Always from " stringByAppendingString:domain] action:@selector(showDomainPictures:) keyEquivalent:@""];
+    if (![MLPictures areOfAll]) [menu addItemWithTitle:@"Always from All Domains..." action:@selector(showAllPictures:) keyEquivalent:@""];
+    for (NSMenuItem *item in [menu itemArray]) [item setTarget:self];
+    [picturesPopUp synchronizeTitleAndSelectedItem];
+}
+
+- (void)showDomainPictures:(id)sender {
+    NSString *domain = [MLPictures domainOf:_message];
+    if (!domain) { NSBeep(); return; }
+    if (![MLPictures domainFor:domain]) [MLPictures setDomains:[[MLPictures domains] arrayByAddingObject:domain]];
+    [self showPictures:nil];
+}
+
+- (void)showAllPictures:(id)sender { [self performSelector:@selector(_askAllPictures) withObject:nil afterDelay:0]; }
+- (void)_askAllPictures {
+    if (NSRunAlertPanel(@"Show Pictures", @"Always show the pictures of all the messages? Whoever sends you one will know that you read it, and when.\n\n"
+        @"Those of the junk, and those that your server says are false, are still not shown by themselves. It is changed in Accounts, Pictures.",
+        @"Cancel", @"Always Show", nil) != NSAlertAlternateReturn) return;
+    [MLPictures setOfAll:YES];
+    [self showPictures:nil];
+}
 
 // There nobody is believed.
 - (BOOL)_isJunk {
@@ -594,7 +626,7 @@ static NSString *People(MLMessage *m, NSString *header) {
 }
 
 - (void)pageEnded:(MLPage *)page {
-    [page setHidden:YES], [picturesButton setHidden:YES];
+    [page setHidden:YES], [picturesPopUp setHidden:YES];
     _pointed = nil;
     [self _status];
 }
@@ -629,12 +661,12 @@ static NSString *People(MLMessage *m, NSString *header) {
     if (sel_isEqual(a, @selector(toggleHeaders:))) [item setState:_headers];
     if (sel_isEqual(a, @selector(toggleSource:))) [item setState:_source];
     if (sel_isEqual(a, @selector(togglePlain:))) { [item setState:_plain]; return _page && [_message.html length]; }
-    if (sel_isEqual(a, @selector(showPictures:))) return ![picturesButton isHidden];
+    if (sel_isEqual(a, @selector(showPictures:))) return ![picturesPopUp isHidden];
     if (sel_isEqual(a, @selector(toggleDomainPictures:))) {
         NSString *domain = [MLPictures domainOf:_message], *kept = [MLPictures domainFor:domain];
         NSString *title = kept ? [@"Stop Showing Pictures from " stringByAppendingString:kept] : [@"Always Show Pictures from " stringByAppendingString:domain ?: @"Domain"];
         if (![[item title] isEqualToString:title]) [item setTitle:title];
-        return domain && _page;
+        return domain && _page && ![MLPictures areOfAll];
     }
     if (sel_isEqual(a, @selector(reply:)) || sel_isEqual(a, @selector(replyToAll:)) || sel_isEqual(a, @selector(forward:))) return _message != nil;
     if (sel_isEqual(a, @selector(deleteMessages:)) || sel_isEqual(a, @selector(moveMessages:)) || sel_isEqual(a, @selector(toggleFlag:))) return [_chosen count] > 0;

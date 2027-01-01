@@ -44,7 +44,7 @@
 	    dateText,
 	    partPopUp,
 	    saveButton,
-	    picturesButton,
+	    picturesPopUp,
 	    searchField,
 	    statusText,
 	    headerView

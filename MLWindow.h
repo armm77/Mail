@@ -23,8 +23,8 @@
     IBOutlet NSSplitView *splitView, *rightSplitView;
     IBOutlet NSTextView *textView;
     IBOutlet NSTextField *fromText, *subjectText, *toText, *dateText, *searchField, *statusText;
-    IBOutlet NSPopUpButton *partPopUp;
-    IBOutlet NSButton *saveButton, *picturesButton;
+    IBOutlet NSPopUpButton *partPopUp, *picturesPopUp;
+    IBOutlet NSButton *saveButton;
     IBOutlet NSView *headerView;
 }
 @property (weak) id<MLWindowOwner> owner;
@@ -63,4 +63,6 @@
 - (IBAction)showPictures:(id)sender;
 // Of the domain of who wrote it, from now on or not any more.
 - (IBAction)toggleDomainPictures:(id)sender;
+- (IBAction)showDomainPictures:(id)sender;
+- (IBAction)showAllPictures:(id)sender;
 @end

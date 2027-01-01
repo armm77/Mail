@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #import "MLPictures.h"
 
-static NSString *const Kept = @"PictureDomains";
+static NSString *const Kept = @"PictureDomains", *const All = @"PicturesOfAllDomains";
 
 @implementation MLPictures
 + (NSArray *)domains { return [[NSUserDefaults standardUserDefaults] stringArrayForKey:Kept] ?: @[]; }
 + (void)setDomains:(NSArray *)domains {
     [[NSUserDefaults standardUserDefaults] setObject:[[[NSSet setWithArray:domains] allObjects] sortedArrayUsingSelector:@selector(compare:)] forKey:Kept];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (BOOL)areOfAll { return [[NSUserDefaults standardUserDefaults] boolForKey:All]; }
++ (void)setOfAll:(BOOL)all {
+    [[NSUserDefaults standardUserDefaults] setBool:all forKey:All];
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
@@ -38,7 +44,7 @@ static NSString *const Kept = @"PictureDomains";
 }
 
 + (BOOL)areShownIn:(MLMessage *)message {
-    if (![self domainFor:[self domainOf:message]]) return NO;
+    if (![self areOfAll] && ![self domainFor:[self domainOf:message]]) return NO;
     // The first one is that of the last server; those below could be written by anybody.
     NSString *result = [message header:@"authentication-results"];
     return ![result length] || ![result rangeOfString:@"\\bdmarc\\s*=\\s*fail" options:NSRegularExpressionSearch | NSCaseInsensitiveSearch].length;
@@ -55,14 +61,16 @@ static NSString *const Kept = @"PictureDomains";
 - (BOOL)_ask {
     [window setReleasedWhenClosed:NO];
     _domains = [[MLPictures domains] mutableCopy];
+    [allButton setState:[MLPictures areOfAll] ? NSOnState : NSOffState];
     [self _choose:-1];
     [window center];
-    [window makeFirstResponder:domainField];
+    [window makeFirstResponder:[domainField isEnabled] ? (id)domainField : allButton];
     NSInteger answer = [NSApp runModalForWindow:window];
     [window orderOut:nil];
     [domainTable setDataSource:nil], [domainTable setDelegate:nil];
     if (answer != NSRunStoppedResponse) return NO;
     [MLPictures setDomains:_domains];
+    [MLPictures setOfAll:[allButton state] == NSOnState];
     return YES;
 }
 
@@ -70,7 +78,20 @@ static NSString *const Kept = @"PictureDomains";
     [domainTable reloadData];
     if (i >= 0 && i < (NSInteger)[_domains count]) [domainTable selectRowIndexes:[NSIndexSet indexSetWithIndex:i] byExtendingSelection:NO], [domainTable scrollRowToVisible:i];
     else [domainTable deselectAll:nil];
-    [removeButton setEnabled:[domainTable selectedRow] >= 0];
+    [self _enable];
+}
+
+// With all of them the list does not count, but it is kept.
+- (void)_enable {
+    BOOL some = [allButton state] != NSOnState;
+    for (NSControl *c in @[ domainTable, domainField, addButton ]) [c setEnabled:some];
+    [removeButton setEnabled:some && [domainTable selectedRow] >= 0];
+}
+
+- (void)chooseAll:(id)sender {
+    // What is being written goes first, or it would come back to the field.
+    if ([domainField currentEditor]) [window makeFirstResponder:allButton];
+    [self _enable];
 }
 
 // NO if what is written is not a domain.
@@ -100,10 +121,10 @@ static NSString *const Kept = @"PictureDomains";
 }
 
 // One that was written and not added is wanted too.
-- (void)ok:(id)sender { if (![[domainField stringValue] length] || [self _add]) [NSApp stopModal]; }
+- (void)ok:(id)sender { if ([allButton state] == NSOnState || ![[domainField stringValue] length] || [self _add]) [NSApp stopModal]; }
 - (void)cancel:(id)sender { [NSApp abortModal]; }
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)table { return [_domains count]; }
 - (id)tableView:(NSTableView *)table objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)i { return _domains[i]; }
-- (void)tableViewSelectionDidChange:(NSNotification *)notification { [removeButton setEnabled:[domainTable selectedRow] >= 0]; }
+- (void)tableViewSelectionDidChange:(NSNotification *)notification { [self _enable]; }
 @end

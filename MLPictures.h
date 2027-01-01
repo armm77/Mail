@@ -6,6 +6,9 @@
 @interface MLPictures : NSObject
 + (NSArray *)domains;
 + (void)setDomains:(NSArray *)domains;
+// Of any domain, in the list or not.
++ (BOOL)areOfAll;
++ (void)setOfAll:(BOOL)all;
 // As it is kept, from what a person writes; nil if it is not a domain.
 + (NSString *)domainFrom:(NSString *)words;
 // Of who wrote it; nil if it cannot be said.
@@ -21,10 +24,11 @@
     IBOutlet NSWindow *window;
     IBOutlet NSTableView *domainTable;
     IBOutlet NSTextField *domainField;
-    IBOutlet NSButton *removeButton;
+    IBOutlet NSButton *allButton, *addButton, *removeButton;
 }
 // It leaves them kept. NO if the person cancels.
 + (BOOL)changeDomains;
+- (IBAction)chooseAll:(id)sender;
 - (IBAction)addDomain:(id)sender;
 - (IBAction)removeDomain:(id)sender;
 - (IBAction)ok:(id)sender;

@@ -11,7 +11,8 @@ el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
 
 - Varias cuentas en una ventana, por IMAP y SMTP, siempre con la conexión cifrada
 - Los mensajes escritos como una página se ven así, sin ejecutar programas que traigan dentro y sin pedir imágenes a
-  nadie hasta que tú lo digas, para un mensaje o siempre para un dominio
+  nadie hasta que tú lo digas, para un mensaje, siempre para un dominio o
+  para todos
 - Escribir, responder, responder a todos y reenviar, con archivos adjuntos, borradores y una firma para cada cuenta
 - Marcar, borrar y mover los mensajes, uno o varios, también arrastrándolos a un buzón; lo movido se puede deshacer
 - Vaciar la papelera, con una pregunta antes
