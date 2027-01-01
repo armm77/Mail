@@ -1,0 +1,28 @@
+{
+    APPCLASS = MLApplication; 
+    FILESTABLE = {
+        CLASSES = (MLText.m, MLMessage.m, MLStore.m, MLSecure.m, MLServer.m, MLDraft.m, MLSender.m, MLPage.m, MLWindow.m, MLCompose.m, MLAccountPanel.m, MLMovePanel.m, MLTable.m, MLSignaturePanel.m, MLRule.m, MLRulesPanel.m, MLController.m); 
+        FRAMEWORKS = (AppKit.framework, Foundation.framework); 
+        H_FILES = (MLText.h, MLMessage.h, MLStore.h, MLSecure.h, MLServer.h, MLDraft.h, MLSender.h, MLPage.h, MLWindow.h, MLCompose.h, MLAccountPanel.h, MLMovePanel.h, MLTable.h, MLSignaturePanel.h, MLRule.h, MLRulesPanel.h, MLController.h); 
+        IMAGES = (Images/Mail.tiff, Images/CheckMail.tiff, Images/PreviousMessage.tiff, Images/NextMessage.tiff, Images/WriteMessage.tiff, Images/Reply.tiff, Images/ReplyAll.tiff, Images/Forward.tiff, Images/Send.tiff, Images/Attach.tiff, Images/DeleteMessage.tiff, Images/MoveMessage.tiff); 
+        INTERFACES = (Mail.gorm, MailWindow.gorm, AccountPanel.gorm, ComposeWindow.gorm, MovePanel.gorm, SignaturePanel.gorm, RulesPanel.gorm); 
+        OTHER_LINKED = (Mail_main.m); 
+        OTHER_SOURCES = (GNUmakefile.preamble, GNUmakefile.postamble, GNUmakefile, Engine/engine-qt.cpp, Engine/engine.c, MailInfo.plist); 
+    }; 
+    GNUSTEP_BUILDTOOL = gmake; 
+    GNUSTEP_COMPILEROPTIONS = "-fobjc-arc"; 
+    GNUSTEP_MAINNIB = Mail.gorm; 
+    LANGUAGE = English; 
+    LOCALIZABLE_FILES = {
+        AccountPanel.gorm = AccountPanel.gorm; 
+        ComposeWindow.gorm = ComposeWindow.gorm; 
+        Mail.gorm = Mail.gorm; 
+        MailWindow.gorm = MailWindow.gorm; 
+        MovePanel.gorm = MovePanel.gorm; 
+        RulesPanel.gorm = RulesPanel.gorm; 
+        SignaturePanel.gorm = SignaturePanel.gorm; 
+    }; 
+    PROJECTNAME = Mail; 
+    PROJECTTYPE = Application; 
+    PROJECTVERSION = 2.6; 
+}

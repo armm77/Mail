@@ -1,0 +1,21 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	);
+	Super = NSObject;
+    };
+    MLMovePanel = {
+	Actions = (
+	    "move:",
+	    "cancel:"
+	);
+	Outlets = (
+	    window,
+	    boxTable,
+	    noteText,
+	    moveButton
+	);
+	Super = NSObject;
+    };
+}

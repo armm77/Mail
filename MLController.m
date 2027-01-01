@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#import "MLController.h"
+#import "MLWindow.h"
+#import "MLAccountPanel.h"
+#import "MLCompose.h"
+#import "MLSignaturePanel.h"
+#import "MLRulesPanel.h"
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+
+@implementation MLApplication
+// AppKit makes the panel the key window before showing it, when a window cannot be it yet.
+- (NSInteger)runModalForWindow:(NSWindow *)window {
+    [self performSelector:@selector(_makeKey:) withObject:window afterDelay:0 inModes:@[ NSModalPanelRunLoopMode ]];
+    NSInteger answer = [super runModalForWindow:window];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_makeKey:) object:window];
+    return answer;
+}
+- (void)_makeKey:(NSWindow *)window { if ([self isActive] && [self modalWindow] == window) [window makeKeyWindow]; }
+@end
+
+@interface MLController () <MLWindowOwner, MLComposeOwner>
+@end
+
+@implementation MLController {
+    MLWindow *_window;
+    NSMutableArray *_servers, *_writing;
+    NSTimer *_clock;
+    // The copies of what was sent that are on their way.
+    int _leaving;
+}
+
+static NSString *Place(void) {
+    return [[NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) firstObject] stringByAppendingPathComponent:@"Mail"];
+}
+
+- (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    _servers = [NSMutableArray array], _writing = [NSMutableArray array];
+    [[NSFileManager defaultManager] createDirectoryAtPath:Place() withIntermediateDirectories:YES attributes:@{ NSFilePosixPermissions : @0700 } error:NULL];
+    _window = [MLWindow new];
+    _window.owner = self;
+    NSDictionary *passwords = [self _passwords];
+    for (NSDictionary *saved in [[NSUserDefaults standardUserDefaults] arrayForKey:@"Accounts"]) {
+        MLServer *server = [self _serverFor:[[MLAccount alloc] initWithDictionary:saved]];
+        server.password = passwords[[self _keyOf:server.account]];
+        if (server) [_servers addObject:server];
+    }
+    [_window setServers:_servers];
+    [_window show];
+    if ([_servers count]) [_window checkMail:nil];
+    else [self performSelector:@selector(addAccount:) withObject:nil afterDelay:0];
+    _clock = [NSTimer scheduledTimerWithTimeInterval:300 target:self selector:@selector(_look:) userInfo:nil repeats:YES];
+}
+
+- (void)applicationWillTerminate:(NSNotification *)notification { for (MLServer *s in _servers) [s stop]; }
+- (void)showMail:(id)sender { [_window show]; }
+- (void)_look:(NSTimer *)timer { for (MLServer *s in _servers) if ([s.password length]) [s readMailbox:@"INBOX"]; }
+
+- (MLServer *)_serverFor:(MLAccount *)account {
+    // Only letters that cannot leave the directory.
+    NSMutableString *name = [[self _keyOf:account] mutableCopy];
+    [name replaceOccurrencesOfString:@"/" withString:@"_" options:0 range:NSMakeRange(0, [name length])];
+    MLStore *store = [[MLStore alloc] initWithDirectory:[Place() stringByAppendingPathComponent:name]];
+    if (!store) { NSRunAlertPanel(@"Mail", @"The mail of %@ that is in this computer could not be opened.", @"OK", nil, nil, account.name); return nil; }
+    return [[MLServer alloc] initWithAccount:account store:store];
+}
+
+- (NSString *)_keyOf:(MLAccount *)account { return [NSString stringWithFormat:@"%@@%@", account.user, account.host]; }
+
+- (void)_save {
+    NSMutableArray *all = [NSMutableArray array];
+    for (MLServer *s in _servers) [all addObject:s.account.dictionary];
+    [[NSUserDefaults standardUserDefaults] setObject:all forKey:@"Accounts"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
+// MARK: - The passwords
+
+// In a file that only its owner can read, and only if the person said so.
+- (NSString *)_passwordFile { return [Place() stringByAppendingPathComponent:@"Passwords"]; }
+- (NSDictionary *)_passwords { return [NSDictionary dictionaryWithContentsOfFile:[self _passwordFile]] ?: @{}; }
+
+- (void)_keep:(NSString *)password for:(MLAccount *)account {
+    NSMutableDictionary *all = [[self _passwords] mutableCopy];
+    if (password) all[[self _keyOf:account]] = password; else [all removeObjectForKey:[self _keyOf:account]];
+    NSData *data = [NSPropertyListSerialization dataFromPropertyList:all format:NSPropertyListXMLFormat_v1_0 errorDescription:NULL];
+    NSString *file = [self _passwordFile], *new = [file stringByAppendingString:@".new"];
+    // It is never, not even for a moment, readable by others.
+    unlink([new fileSystemRepresentation]);
+    int f = open([new fileSystemRepresentation], O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    BOOL good = f >= 0 && write(f, [data bytes], [data length]) == (ssize_t)[data length];
+    if (f >= 0) close(f);
+    if (!good || rename([new fileSystemRepresentation], [file fileSystemRepresentation]))
+        NSRunAlertPanel(@"Mail", @"The password could not be kept. It will be asked for again next time.", @"OK", nil, nil);
+}
+
+- (BOOL)windowAsksPassword:(MLServer *)server saying:(NSString *)why {
+    NSString *password = nil;
+    BOOL keep = NO;
+    if ([server.password length]) NSRunAlertPanel(server.account.name, @"%@", @"OK", nil, nil, why);
+    if (![MLAccountPanel accountFrom:server.account password:&password keep:&keep]) return NO;
+    server.password = password;
+    [self _keep:keep ? password : nil for:server.account];
+    return YES;
+}
+
+- (void)windowTrusts:(MLServer *)server print:(NSString *)print { server.account.trusted = print; [self _save]; }
+
+- (void)composeTrusts:(MLServer *)server print:(NSString *)print { server.account.outTrusted = print; [self _save]; }
+
+// MARK: - To write
+
+- (NSArray *)addresses { return [_servers valueForKeyPath:@"account.address"]; }
+- (NSArray *)servers { return _servers; }
+- (NSString *)draftDirectory {
+    NSString *place = [Place() stringByAppendingPathComponent:@"Drafts"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:place withIntermediateDirectories:YES attributes:@{ NSFilePosixPermissions : @0700 } error:NULL];
+    return place;
+}
+
+- (void)windowWrites:(MLDraft *)draft from:(MLServer *)server { [self _write:draft from:server file:nil signs:YES]; }
+
+- (void)_write:(MLDraft *)draft from:(MLServer *)server file:(NSString *)file signs:(BOOL)signs {
+    if (![_servers count]) { NSRunAlertPanel(@"Mail", @"An account is needed to write. It is added in the Accounts menu.", @"OK", nil, nil); return; }
+    MLCompose *one = [[MLCompose alloc] initWithDraft:draft server:server ?: _window.server ?: _servers[0] file:file signs:signs owner:self];
+    if (!one) return;
+    [_writing addObject:one];
+    // After the panel that asked for it: when it goes, the window of before comes in front.
+    [one performSelector:@selector(show) withObject:nil afterDelay:0];
+}
+
+- (void)newMessage:(id)sender { [self windowWrites:[MLDraft new] from:nil]; }
+
+- (void)openDraft:(id)sender {
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    [panel setTitle:@"Open Draft"];
+    [panel setAllowsMultipleSelection:NO];
+    if ([panel runModalForDirectory:[self draftDirectory] file:nil types:@[ @"eml" ]] != NSOKButton) return;
+    NSString *file = [panel filename];
+    // One that is open already is not opened twice.
+    for (MLCompose *one in _writing) if ([one.file isEqualToString:file]) { [one performSelector:@selector(show) withObject:nil afterDelay:0]; return; }
+    NSData *raw = [NSData dataWithContentsOfFile:file];
+    if (!raw) { NSRunAlertPanel(@"Open Draft", @"%@ could not be read.", @"OK", nil, nil, [file lastPathComponent]); return; }
+    MLDraft *draft = [[MLDraft alloc] initWithData:raw];
+    MLServer *from = nil;
+    for (MLServer *s in _servers) if ([s.account.address caseInsensitiveCompare:draft.address ?: @""] == NSOrderedSame) from = s;
+    // A message that came is not a draft: it is not written over.
+    [self _write:draft from:from file:[[file stringByDeletingLastPathComponent] isEqualToString:[self draftDirectory]] ? file : nil signs:NO];
+}
+
+- (void)composeEnded:(MLCompose *)compose { [_writing performSelector:@selector(removeObject:) withObject:compose afterDelay:0]; }
+
+- (void)compose:(MLCompose *)compose sent:(NSData *)raw by:(MLServer *)server {
+    for (MLServer *s in _servers) {
+        NSDictionary *places = [s.store placesOf:compose.answers];
+        for (NSString *path in places) [s mark:MLMarkAnswered as:YES messages:places[path] of:path];
+    }
+    // Gmail leaves the copy by itself.
+    if ([server.account.outHost isEqualToString:@"smtp.gmail.com"]) { [server readMailboxes]; return; }
+    // Here meanwhile: the person may leave, or the server not answer.
+    NSString *place = [Place() stringByAppendingPathComponent:@"Sent"], *file = nil;
+    [[NSFileManager defaultManager] createDirectoryAtPath:place withIntermediateDirectories:YES attributes:@{ NSFilePosixPermissions : @0700 } error:NULL];
+    for (int i = 0; !file || [[NSFileManager defaultManager] fileExistsAtPath:file]; i++) file = [place stringByAppendingPathComponent:[NSString stringWithFormat:@"%.0f-%d.eml", [[NSDate date] timeIntervalSince1970], i]];
+    BOOL kept = [raw writeToFile:file atomically:YES];
+    _leaving++;
+    [server leaveCopy:raw then:^(BOOL left) {
+        self->_leaving--;
+        if (left) { if (kept) [[NSFileManager defaultManager] removeItemAtPath:file error:NULL]; return; }
+        NSRunAlertPanel(@"Mail", @"The message was sent, but its copy could not be left in the mailbox of what was sent. %@", @"OK", nil, nil,
+            kept ? [@"It is in " stringByAppendingString:file] : @"");
+    }];
+}
+
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)app {
+    for (MLCompose *one in [_writing copy]) if (![one mayClose]) return NSTerminateCancel;
+    // What was ordered and the servers do not know yet.
+    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:10];
+    while ((_leaving || [[_servers valueForKeyPath:@"@sum.changes"] intValue]) && [end timeIntervalSinceNow] > 0) [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:.1]];
+    return NSTerminateNow;
+}
+
+// MARK: - The accounts
+
+- (void)addAccount:(id)sender {
+    NSString *password = nil;
+    BOOL keep = NO;
+    MLAccount *account = [MLAccountPanel accountFrom:nil password:&password keep:&keep];
+    if (!account) return;
+    for (MLServer *s in _servers) if ([[self _keyOf:s.account] isEqualToString:[self _keyOf:account]]) {
+        NSRunAlertPanel(@"Add Account", @"%@ is already here.", @"OK", nil, nil, account.address);
+        return;
+    }
+    MLServer *server = [self _serverFor:account];
+    if (!server) return;
+    server.password = password;
+    if (keep) [self _keep:password for:account];
+    [_servers addObject:server];
+    [self _save];
+    [_window setServers:_servers];
+    [server readMailboxes];
+    [server readMailbox:@"INBOX"];
+}
+
+- (void)removeAccount:(id)sender {
+    if (![_servers count]) return;
+    // That of the mailbox that is chosen.
+    MLServer *server = _window.server ?: [_servers firstObject];
+    for (MLCompose *one in _writing) if (one.server == server) {
+        NSRunAlertPanel(@"Remove Account", @"There is a message of %@ that is being written. Send it or close it first.", @"OK", nil, nil, server.account.name);
+        return;
+    }
+    if (NSRunAlertPanel(@"Remove Account", @"The copy of the mail of %@ in this computer will be deleted. In the server nothing changes.", @"Cancel", @"Remove", nil,
+        server.account.name) != NSAlertAlternateReturn) return;
+    [server stop];
+    [_servers removeObject:server];
+    [self _keep:nil for:server.account];
+    [self _save];
+    [_window setServers:_servers];
+    [[NSFileManager defaultManager] removeItemAtPath:server.store.directory error:NULL];
+}
+
+- (void)editAccount:(id)sender {
+    if (![_servers count]) return;
+    MLServer *server = _window.server ?: _servers[0];
+    NSString *password = nil;
+    BOOL keep = [[self _passwords] objectForKey:[self _keyOf:server.account]] != nil;
+    if (![MLAccountPanel changeAccount:server.account password:&password keep:&keep]) return;
+    // One that is not written stays as it was.
+    if ([password length]) server.password = password;
+    [self _keep:keep && [server.password length] ? server.password : nil for:server.account];
+    [self _save];
+}
+
+- (void)editSignatures:(id)sender {
+    if (![_servers count]) return;
+    MLServer *server = _window.server ?: _servers[0];
+    if ([MLSignaturePanel changeSignaturesOf:[_servers valueForKey:@"account"] first:server.account]) [self _save];
+}
+
+- (void)editRules:(id)sender {
+    if ([_servers count] && [MLRulesPanel changeRulesOf:_servers first:_window.server from:_window.address]) [self _save], [_window rulesChanged];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    SEL a = [item action];
+    return [_servers count] || (!sel_isEqual(a, @selector(removeAccount:)) && !sel_isEqual(a, @selector(editAccount:)) && !sel_isEqual(a, @selector(editSignatures:)) && !sel_isEqual(a, @selector(editRules:)) && !sel_isEqual(a, @selector(newMessage:)) && !sel_isEqual(a, @selector(openDraft:)));
+}
+@end

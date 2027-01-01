@@ -1,0 +1,10 @@
+{
+    ApplicationName = "Mail";
+    ApplicationDescription = "Reads the electronic mail";
+    ApplicationRelease = "0.1";
+    ApplicationIcon = "Mail.tiff";
+    NSIcon = "Mail.tiff";
+    Authors = ("Andres Morales");
+    Copyright = "Copyright (C) 2026 Andres Morales";
+    CopyrightDescription = "Released under the BSD 2-Clause License";
+}

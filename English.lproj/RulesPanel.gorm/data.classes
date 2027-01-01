@@ -1,0 +1,35 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	);
+	Super = NSObject;
+    };
+    MLRulesPanel = {
+	Actions = (
+	    "chooseAccount:",
+	    "addRule:",
+	    "removeRule:",
+	    "moveUp:",
+	    "moveDown:",
+	    "changeRule:",
+	    "ok:",
+	    "cancel:"
+	);
+	Outlets = (
+	    window,
+	    accountPopUp,
+	    wherePopUp,
+	    howPopUp,
+	    mailboxPopUp,
+	    ruleTable,
+	    wordsField,
+	    readButton,
+	    flagButton,
+	    removeButton,
+	    upButton,
+	    downButton
+	);
+	Super = NSObject;
+    };
+}

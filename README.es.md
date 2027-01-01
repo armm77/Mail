@@ -1,0 +1,147 @@
+# Mail
+
+Un programa de correo electrónico para [NEXTSPACE](https://github.com/trunkmaster/nextspace), hecho con GNUstep, con
+el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
+
+> 🌐 [English version](README.md)
+
+---
+
+## Qué hace
+
+- Varias cuentas en una ventana, por IMAP y SMTP, siempre con la conexión cifrada
+- Los mensajes escritos como una página se ven así, sin ejecutar programas que traigan dentro y sin pedir imágenes a
+  nadie hasta que tú lo digas
+- Escribir, responder, responder a todos y reenviar, con archivos adjuntos, borradores y una firma para cada cuenta
+- Marcar, borrar y mover los mensajes, uno o varios, también arrastrándolos a un buzón; lo movido se puede deshacer
+- Reglas que ordenan lo que llega, por el remitente, el destinatario o el asunto
+- Lo leído se queda en el equipo y se vuelve a ver sin conexión
+- Buscar mensajes por nombres y asuntos; ver todas las cabeceras o el código de un mensaje
+
+---
+
+## Capturas
+
+![Los buzones, los mensajes y el que se lee](Screenshots/Message.png)
+
+![Una respuesta, con su firma](Screenshots/Write.png)
+
+![Las reglas de una cuenta](Screenshots/Rules.png)
+
+---
+
+## Las cuentas
+
+El panel conoce los servidores de Gmail y de iCloud; para otros, elige *Other* y escribe los suyos.
+
+Gmail e iCloud no aceptan aquí tu contraseña de siempre. Piden una *contraseña de aplicación*, que se crea en la página
+de tu cuenta; las dos exigen para eso la verificación en dos pasos. Se ha usado con una cuenta real de Gmail; iCloud aún no se ha probado.
+
+Outlook.com y las demás cuentas de Microsoft no funcionan: solo aceptan OAuth2, que Mail todavía no conoce.
+
+---
+
+## Qué se guarda y dónde
+
+El correo está en `~/Library/Mail`, que solo puedes leer tú: un índice, los mensajes leídos y los borradores. Las cuentas,
+las firmas y las reglas están en las preferencias, `~/Library/Preferences/Mail.plist`.
+**Nada de eso está cifrado.** La contraseña también se guarda ahí, en el archivo `Passwords`, solo si eliges
+*Keep the password in this computer*; si no, se pide cada vez.
+
+Si el certificado de un servidor no es bueno, Mail se detiene antes de decir tu contraseña y te explica por qué.
+
+---
+
+## Requisitos
+
+GNUstep, instalado con la [guía de NEXTSPACE](https://github.com/trunkmaster/nextspace), clang y estas bibliotecas:
+
+```bash
+# FreeBSD
+sudo pkg install gmake pkgconf libetpan gnutls sqlite3 libX11 qt6-webengine
+# Fedora
+sudo dnf install libetpan-devel gnutls-devel sqlite-devel libX11-devel qt6-qtwebengine-devel
+# Debian
+sudo apt-get install libetpan-dev libgnutls28-dev libsqlite3-dev libx11-dev libwebkit2gtk-4.1-dev
+```
+
+Los mensajes escritos como una página los dibuja un programa aparte, `MailEngine`, porque ni GTK ni Qt pueden
+compartir un proceso con AppKit. Se elige al compilar:
+
+| Motor | `WEBENGINE=` | Se usa por defecto en |
+|---|---|---|
+| Qt WebEngine 6 (Chromium) | `qt` | FreeBSD, Fedora y los demás |
+| WebKitGTK 4.1 | `webkit` | Debian, que no da correcciones de seguridad a Qt WebEngine |
+| Ninguno: solo se ven las palabras | `none` | |
+
+---
+
+## Compilar
+
+Desde la carpeta de las fuentes, en `sh`, `bash` o `zsh`. En GNU/Linux la orden es `make`; en FreeBSD, `gmake`:
+
+```bash
+. /Developer/Makefiles/GNUstep.sh
+gmake
+```
+
+Con otro motor:
+
+```bash
+gmake WEBENGINE=webkit
+```
+
+Probarlo sin instalarlo:
+
+```bash
+openapp ./Mail.app
+```
+
+Instalarlo en `/Applications`, para todos los usuarios. `sudo` no conserva el entorno de GNUstep, así que se carga
+otra vez. Si elegiste un motor, escribe aquí el mismo `WEBENGINE=`:
+
+```bash
+sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake install'
+```
+
+Quitarlo. Tu correo se queda en `~/Library/Mail`:
+
+```bash
+sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
+```
+
+---
+
+## Límites conocidos
+
+- Mira si hay correo nuevo cada cinco minutos, y al pulsar *Check*.
+- La búsqueda mira los nombres y los asuntos, no las palabras de dentro de los mensajes.
+- Solo escribe texto sin formato.
+- Las reglas solo actúan con Mail abierto; lo que llegó antes se ordena al abrirlo.
+- No hay libreta de direcciones, y los mensajes no se firman ni se cifran digitalmente.
+
+---
+
+## Estructura del proyecto
+
+```
+Mail/
+├── ML*.h/m              — el correo: ventanas, cuentas, servidores, mensajes, borradores, reglas
+├── Engine/engine-qt.cpp — lo que dibuja un mensaje, con Qt WebEngine
+├── Engine/engine.c      — lo mismo, con WebKitGTK
+├── English.lproj/       — las ventanas (.gorm)
+├── Images/              — los iconos
+├── Screenshots/         — las capturas de esta página
+├── PB.project           — el proyecto, para Builder
+```
+
+El proyecto se mantiene con Builder y sus ventanas con Designer.
+
+---
+
+## Licencia
+
+BSD de 2 cláusulas. Consulta `LICENSE`. Copyright © 2026 Andres Morales.
+
+Las bibliotecas son del sistema y tienen licencias propias: libetpan (BSD), GnuTLS (LGPL), SQLite (dominio público),
+Qt WebEngine y WebKitGTK (sobre todo LGPL).

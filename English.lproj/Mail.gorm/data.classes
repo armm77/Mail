@@ -1,0 +1,56 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	    "checkMail:",
+	    "reply:",
+	    "replyToAll:",
+	    "forward:",
+	    "nextMessage:",
+	    "previousMessage:",
+	    "savePart:",
+	    "toggleHeaders:",
+	    "togglePlain:",
+	    "showPictures:",
+	    "toggleSource:",
+	    "deleteMessages:",
+	    "moveMessages:",
+	    "markRead:",
+	    "markUnread:",
+	    "toggleFlag:",
+	    "applyRules:",
+	    "send:",
+	    "attach:",
+	    "removePart:",
+	    "saveDraft:",
+	    "undo:",
+	    "redo:",
+	    "cut:",
+	    "copy:",
+	    "paste:",
+	    "selectAll:",
+	    "findMail:",
+	    "arrangeInFront:",
+	    "performMiniaturize:",
+	    "performClose:"
+	);
+	Outlets = (
+	);
+	Super = NSObject;
+    };
+    MLController = {
+	Actions = (
+	    "addAccount:",
+	    "editAccount:",
+	    "removeAccount:",
+	    "editSignatures:",
+	    "editRules:",
+	    "showMail:",
+	    "newMessage:",
+	    "openDraft:"
+	);
+	Outlets = (
+	);
+	Super = NSObject;
+    };
+}

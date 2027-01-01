@@ -1,0 +1,54 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	);
+	Super = NSObject;
+    };
+    MLTable = {
+	Actions = (
+	);
+	Outlets = (
+	);
+	Super = NSTableView;
+    };
+    MLWindow = {
+	Actions = (
+	    "checkMail:",
+	    "previousMessage:",
+	    "nextMessage:",
+	    "savePart:",
+	    "search:",
+	    "showPictures:",
+	    "writeMessage:",
+	    "reply:",
+	    "replyToAll:",
+	    "forward:",
+	    "deleteMessages:",
+	    "moveMessages:",
+	    "markRead:",
+	    "markUnread:",
+	    "toggleFlag:",
+	    "applyRules:"
+	);
+	Outlets = (
+	    window,
+	    boxTable,
+	    messageTable,
+	    splitView,
+	    rightSplitView,
+	    textView,
+	    fromText,
+	    subjectText,
+	    toText,
+	    dateText,
+	    partPopUp,
+	    saveButton,
+	    picturesButton,
+	    searchField,
+	    statusText,
+	    headerView
+	);
+	Super = NSObject;
+    };
+}

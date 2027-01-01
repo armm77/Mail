@@ -1,0 +1,31 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	);
+	Super = NSObject;
+    };
+    MLAccountPanel = {
+	Actions = (
+	    "chooseProvider:",
+	    "ok:",
+	    "cancel:"
+	);
+	Outlets = (
+	    window,
+	    providerPopUp,
+	    nameField,
+	    addressField,
+	    userField,
+	    passwordField,
+	    hostField,
+	    portField,
+	    outHostField,
+	    outPortField,
+	    rememberButton,
+	    okButton,
+	    noteText
+	);
+	Super = NSObject;
+    };
+}

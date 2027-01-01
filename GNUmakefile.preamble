@@ -1,0 +1,18 @@
+#
+# GNUmakefile.preamble: your settings, read before those of gnustep-make.
+#
+
+ADDITIONAL_OBJCFLAGS += -Wall
+
+# The mail, the certificates, the index of what is kept here, and the window where a message is drawn.
+MAIL_LIBS = libetpan gnutls sqlite3 x11
+ifneq ($(shell pkg-config --exists $(MAIL_LIBS) && echo yes),yes)
+  $(error A library is missing. FreeBSD: libetpan gnutls sqlite3 libX11. Fedora: libetpan-devel gnutls-devel sqlite-devel libX11-devel. Debian: libetpan-dev libgnutls28-dev libsqlite3-dev libx11-dev)
+endif
+ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags $(MAIL_LIBS))
+# Debian writes there an option that is only of GCC.
+ADDITIONAL_GUI_LIBS += $(filter-out -specs=%,$(shell pkg-config --libs $(MAIL_LIBS)))
+# In FreeBSD the iconv of the packages goes apart from the system; in GNU/Linux it is in the C library.
+ifeq ($(shell uname -s),FreeBSD)
+  ADDITIONAL_GUI_LIBS += -L/usr/local/lib -liconv
+endif

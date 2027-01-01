@@ -1,0 +1,32 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	);
+	Super = NSObject;
+    };
+    MLCompose = {
+	Actions = (
+	    "send:",
+	    "chooseSender:",
+	    "attach:",
+	    "removePart:",
+	    "saveDraft:"
+	);
+	Outlets = (
+	    window,
+	    fromPopUp,
+	    partPopUp,
+	    toField,
+	    ccField,
+	    bccField,
+	    subjectField,
+	    statusText,
+	    textView,
+	    sendButton,
+	    attachButton,
+	    removeButton
+	);
+	Super = NSObject;
+    };
+}

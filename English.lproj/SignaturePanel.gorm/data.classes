@@ -1,0 +1,22 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	);
+	Super = NSObject;
+    };
+    MLSignaturePanel = {
+	Actions = (
+	    "chooseAccount:",
+	    "ok:",
+	    "cancel:"
+	);
+	Outlets = (
+	    window,
+	    accountPopUp,
+	    textView,
+	    noteText
+	);
+	Super = NSObject;
+    };
+}
