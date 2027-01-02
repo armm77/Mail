@@ -17,6 +17,7 @@ el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
 - Una libreta de direcciones que completa a quién escribes y se llena sola con las personas a las que has escrito
 - Marcar, borrar y mover los mensajes, uno o varios, también arrastrándolos a un buzón; lo movido se puede deshacer
 - Vaciar la papelera, con una pregunta antes
+- Llevar a *Junk* el correo basura, y devolver lo que no lo es
 - Reglas que ordenan lo que llega, por el remitente, el destinatario o el asunto
 - El correo nuevo se ve al momento, si el servidor sabe avisar (IDLE), y cada cinco minutos si no sabe
 - El icono dice cuántos mensajes hay sin leer, y dos sonidos avisan de que llegó o se envió correo; se pueden apagar

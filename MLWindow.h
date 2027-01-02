@@ -28,7 +28,7 @@
     IBOutlet NSTextView *textView;
     IBOutlet NSTextField *fromText, *subjectText, *toText, *dateText, *searchField, *statusText;
     IBOutlet NSPopUpButton *partPopUp, *picturesPopUp;
-    IBOutlet NSButton *saveButton;
+    IBOutlet NSButton *saveButton, *junkButton;
     IBOutlet NSView *headerView;
 }
 @property (weak) id<MLWindowOwner> owner;
@@ -52,6 +52,7 @@
 // That of the account of the mailbox that is chosen.
 - (IBAction)emptyTrash:(id)sender;
 - (IBAction)moveMessages:(id)sender;
+- (IBAction)toggleJunk:(id)sender;
 - (IBAction)markRead:(id)sender;
 - (IBAction)markUnread:(id)sender;
 - (IBAction)toggleFlag:(id)sender;

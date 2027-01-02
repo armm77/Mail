@@ -17,6 +17,7 @@
 	    "toggleDomainPictures:",
 	    "toggleSource:",
 	    "deleteMessages:",
+	    "toggleJunk:",
 	    "moveMessages:",
 	    "markRead:",
 	    "markUnread:",

@@ -16,6 +16,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
 - An address book that completes who you write to, and fills itself with the people you have written to
 - Mark, flag, delete and move the messages, one or many, also by dragging them to a mailbox; moves can be undone
 - Empty the Trash, after asking
+- Put in the Junk what is junk, and take back what is not
 - Rules that put in order what arrives, by the sender, the receiver or the subject
 - New mail is seen at once, if the server can tell it (IDLE), and every five minutes if it cannot
 - The icon says how many messages are not read, and two sounds tell that mail arrived or was sent; they can be turned off

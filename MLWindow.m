@@ -173,6 +173,7 @@ static NSString *const Letters = @"MLMessagesPboardType";
     _filling = NO;
     _chosen = [self _uidsAt:at];
     [self _status];
+    [self _showJunk];
     if (back) { [messageTable scrollRowToVisible:[at firstIndex]]; [self _read]; }
 }
 
@@ -306,6 +307,28 @@ static NSString *const Letters = @"MLMessagesPboardType";
     NSString *trash = nil;
     for (MLMailbox *box in [server.store mailboxes]) if (box.canOpen && [box.use isEqualToString:@"trash"]) trash = box.path;
     return trash;
+}
+
+- (NSString *)_useOf:(NSString *)path { return path ? [_server.store mailboxAtPath:path].use : nil; }
+
+// The servers learn from it: Gmail and iCloud put there the next ones like them. From there, it takes them back to the inbox.
+- (void)toggleJunk:(id)sender {
+    NSIndexSet *uids = _chosen;
+    NSString *use = [self _useOf:_path], *to = nil;
+    BOOL back = [use isEqualToString:@"junk"];
+    if (![uids count] || [use isEqualToString:@"sent"] || [use isEqualToString:@"drafts"]) { NSBeep(); return; }
+    for (MLMailbox *box in [_server.store mailboxes]) if (box.canOpen && [box.use isEqualToString:back ? @"inbox" : @"junk"]) to = box.path;
+    if (!to) { [self _sorry:[NSString stringWithFormat:@"%@ has no mailbox for the junk.", _server.account.name]]; return; }
+    [self _move:uids to:to called:back ? @"Not Junk" : @"Junk"];
+}
+
+- (void)_showJunk {
+    BOOL back = [[self _useOf:_path] isEqualToString:@"junk"];
+    NSString *title = back ? @"Not Junk" : @"Junk";
+    if ([[junkButton title] isEqualToString:title]) return;
+    [junkButton setTitle:title];
+    [junkButton setImage:[NSImage imageNamed:back ? @"NotJunk" : @"Junk"]];
+    [junkButton setToolTip:back ? @"Take it back to the Inbox" : @"Put it in the Junk"];
 }
 
 - (void)emptyTrash:(id)sender {
@@ -714,6 +737,11 @@ static NSString *People(MLMessage *m, NSString *header) {
     if (sel_isEqual(a, @selector(addSender:))) return MLIsAddress(self.address) && ![[MLAddressBook shared] has:self.address];
     if (sel_isEqual(a, @selector(reply:)) || sel_isEqual(a, @selector(replyToAll:)) || sel_isEqual(a, @selector(forward:))) return _message != nil;
     if (sel_isEqual(a, @selector(deleteMessages:)) || sel_isEqual(a, @selector(moveMessages:)) || sel_isEqual(a, @selector(toggleFlag:))) return [_chosen count] > 0;
+    if (sel_isEqual(a, @selector(toggleJunk:))) {
+        NSString *use = [self _useOf:_path], *title = [use isEqualToString:@"junk"] ? @"Not Junk" : @"Junk";
+        if (![[item title] isEqualToString:title]) [item setTitle:title];
+        return [_chosen count] > 0 && ![use isEqualToString:@"sent"] && ![use isEqualToString:@"drafts"];
+    }
     if (sel_isEqual(a, @selector(emptyTrash:))) return [self _trashOf:_server] != nil;
     if (sel_isEqual(a, @selector(applyRules:))) return [_chosen count] > 0 && [_server.account.rules count];
     if (sel_isEqual(a, @selector(markRead:)) || sel_isEqual(a, @selector(markUnread:))) {

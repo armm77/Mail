@@ -77,6 +77,8 @@ Mail_RESOURCE_FILES = \
 	Images/Attach.tiff \
 	Images/DeleteMessage.tiff \
 	Images/MoveMessage.tiff \
+	Images/Junk.tiff \
+	Images/NotJunk.tiff \
 	Sounds/Received.wav \
 	Sounds/Sent.wav
 
