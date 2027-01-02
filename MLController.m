@@ -247,7 +247,7 @@ static NSString *Place(void) {
         for (NSString *path in places) [s mark:MLMarkAnswered as:YES messages:places[path] of:path];
     }
     // Gmail leaves the copy by itself.
-    if ([server.account.outHost isEqualToString:@"smtp.gmail.com"]) { [server readMailboxes]; return; }
+    if ([server.account.outHost isEqualToString:@"smtp.gmail.com"]) { [server readMailboxes]; [_window sentBy:server]; return; }
     // Here meanwhile: the person may leave, or the server not answer.
     NSString *place = [Place() stringByAppendingPathComponent:@"Sent"], *file = nil;
     [[NSFileManager defaultManager] createDirectoryAtPath:place withIntermediateDirectories:YES attributes:@{ NSFilePosixPermissions : @0700 } error:NULL];

@@ -37,6 +37,15 @@
 static NSString *const Letters = @"MLMessagesPboardType";
 static NSString *const Groups = @"GroupConversations";
 
+// The answers of the person are in another mailbox, where the numbers are others: here they go over all of those of the one
+// that is open. They are only to be seen: what is done to a conversation is not done to them.
+static const NSUInteger Sent = (NSUInteger)1 << 32;
+@interface MLAnswer : MLSummary
+@end
+@implementation MLAnswer
+@end
+static NSUInteger Key(MLSummary *m) { return [m isKindOfClass:[MLAnswer class]] ? Sent + m.uid : m.uid; }
+
 @implementation MLWindow {
     // All the messages, and the lines of the list: without conversations they are the same.
     NSArray *_servers, *_rows, *_all, *_letters;
@@ -45,10 +54,12 @@ static NSString *const Groups = @"GroupConversations";
     NSIndexSet *_inside;
     // The messages of the conversations that are open.
     NSMutableIndexSet *_unfolded;
+    // The accounts that were asked for what is in Sent.
+    NSMutableSet *_asked;
     MLServer *_server;
     NSString *_path;
     // The one that is read, and all those that are chosen.
-    unsigned _uid;
+    NSUInteger _uid;
     NSIndexSet *_chosen;
     // Those that come back, to choose them when they are seen.
     NSIndexSet *_coming;
@@ -83,7 +94,7 @@ static NSString *const Groups = @"GroupConversations";
         MLNameCell *cell = [[MLNameCell alloc] initTextCell:@""];
         [cell setFont:[[names dataCell] font]];
         [names setDataCell:cell];
-        _unfolded = [NSMutableIndexSet indexSet];
+        _unfolded = [NSMutableIndexSet indexSet], _asked = [NSMutableSet set];
         [boxTable registerForDraggedTypes:@[ Letters ]];
         [messageTable setDraggingSourceOperationMask:NSDragOperationMove forLocal:YES];
         [messageTable setDraggingSourceOperationMask:NSDragOperationNone forLocal:NO];
@@ -182,7 +193,7 @@ static NSString *const Groups = @"GroupConversations";
     BOOL back = NO;
     if (_coming) for (MLSummary *m in _all) if ([_coming containsIndex:m.uid]) { back = YES, _chosen = _coming, _coming = nil; break; }
     NSIndexSet *at = [_letters indexesOfObjectsPassingTest:^BOOL(MLSummary *m, NSUInteger i, BOOL *stop) {
-        for (MLSummary *one in [self _under:i]) if ([self->_chosen containsIndex:one.uid]) return YES;
+        for (MLSummary *one in [self _under:i]) if ([self->_chosen containsIndex:Key(one)]) return YES;
         return NO;
     }];
     _filling = YES;
@@ -203,14 +214,49 @@ static NSString *const Groups = @"GroupConversations";
 
 - (BOOL)_grouped { return [[NSUserDefaults standardUserDefaults] boolForKey:Groups]; }
 
-- (BOOL)_isOpen:(NSArray *)talk { for (MLSummary *m in talk) if ([_unfolded containsIndex:m.uid]) return YES; return NO; }
+- (BOOL)_isOpen:(NSArray *)talk { for (MLSummary *m in talk) if ([_unfolded containsIndex:Key(m)]) return YES; return NO; }
+
+- (NSString *)_sentOf:(MLServer *)server {
+    for (MLMailbox *box in [server.store mailboxes]) if (box.canOpen && [box.use isEqualToString:@"sent"]) return box.path;
+    return nil;
+}
+- (BOOL)_hasAnswers { return [self _grouped] && _path && ![@[ @"sent", @"drafts", @"junk", @"trash" ] containsObject:[self _useOf:_path] ?: @""]; }
+
+// Those of the mailbox, with what the person answered. The first one is always of the mailbox, and the others go from the newest.
+- (NSArray *)_talks {
+    NSString *sent = [_all count] && ![[self _wanted] length] && [self _hasAnswers] ? [self _sentOf:_server] : nil;
+    if (!sent) return MLConversations(_all);
+    // That of all the mail has them already.
+    NSMutableSet *here = [NSMutableSet set];
+    for (MLSummary *m in _all) if ([m.identifier length]) [here addObject:m.identifier];
+    NSMutableArray *both = [_all mutableCopy];
+    for (MLSummary *m in [_server.store summariesIn:[_server.store mailboxAtPath:sent] matching:@""]) {
+        if ([m.identifier length] && [here containsObject:m.identifier]) continue;
+        MLAnswer *a = [MLAnswer new];
+        a.uid = m.uid, a.from = m.from, a.to = m.to, a.subject = m.subject, a.identifier = m.identifier, a.references = m.references;
+        a.date = m.date, a.size = m.size, a.hasParts = m.hasParts, a.isRead = YES;
+        [both addObject:a];
+    }
+    NSMutableArray *talks = [NSMutableArray array];
+    for (NSArray *__strong talk in MLConversations(both)) {
+        if ([talk[0] isKindOfClass:[MLAnswer class]]) break;
+        if ([[talk lastObject] isKindOfClass:[MLAnswer class]]) {
+            NSArray *rest = [[talk subarrayWithRange:NSMakeRange(1, [talk count] - 1)] sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(MLSummary *a, MLSummary *b) {
+                return a.date > b.date ? NSOrderedAscending : a.date < b.date ? NSOrderedDescending : NSOrderedSame;
+            }];
+            talk = [@[ talk[0] ] arrayByAddingObjectsFromArray:rest];
+        }
+        [talks addObject:talk];
+    }
+    return talks;
+}
 
 - (void)_arrangeLines {
     _letters = _all, _talks = nil, _inside = nil;
     if (![self _grouped]) return;
     NSMutableArray *lines = [NSMutableArray array], *talks = [NSMutableArray array];
     NSMutableIndexSet *inside = [NSMutableIndexSet indexSet];
-    for (NSArray *talk in MLConversations(_all)) {
+    for (NSArray *talk in [self _talks]) {
         [lines addObject:talk[0]], [talks addObject:[talk count] > 1 ? talk : [NSNull null]];
         if ([talk count] < 2 || ![self _isOpen:talk]) continue;
         for (NSUInteger i = 1; i < [talk count]; i++) [inside addIndex:[lines count]], [lines addObject:talk[i]], [talks addObject:[NSNull null]];
@@ -230,6 +276,14 @@ static NSString *const Groups = @"GroupConversations";
     if (!_path || ![self _grouped] || ![_server.password length]) return;
     MLMailbox *box = [_server.store mailboxAtPath:_path];
     if (box && [[_server.store uidsWithoutReferencesIn:box] count]) [_server readReferencesOf:_path];
+    if ([self _hasAnswers] && ![_asked containsObject:_server.account.name]) { [_asked addObject:_server.account.name]; [self sentBy:_server]; }
+}
+
+- (void)sentBy:(MLServer *)server {
+    NSString *sent = [self _grouped] && [server.password length] ? [self _sentOf:server] : nil;
+    if (!sent) return;
+    [server readMailbox:sent];
+    if ([[server.store uidsWithoutReferencesIn:[server.store mailboxAtPath:sent]] count]) [server readReferencesOf:sent];
 }
 
 - (void)toggleConversations:(id)sender {
@@ -265,14 +319,14 @@ static NSString *const Groups = @"GroupConversations";
     }
     if (open == was) return NO;
     NSMutableIndexSet *uids = [NSMutableIndexSet indexSet], *chosen = [NSMutableIndexSet indexSet];
-    for (MLSummary *m in talk) [uids addIndex:m.uid];
+    for (MLSummary *m in talk) [uids addIndex:Key(m)];
     if (_chosen) [chosen addIndexes:_chosen];
     BOOL touched = NO;
-    for (MLSummary *m in talk) touched = touched || [chosen containsIndex:m.uid];
+    for (MLSummary *m in talk) touched = touched || [chosen containsIndex:Key(m)];
     if (open) {
         [_unfolded addIndexes:uids];
         // Of all of them, the one that is read stays.
-        if (touched) [chosen removeIndexes:uids], [chosen addIndex:[uids containsIndex:_uid] ? _uid : ((MLSummary *)talk[0]).uid];
+        if (touched) [chosen removeIndexes:uids], [chosen addIndex:[uids containsIndex:_uid] ? _uid : Key(talk[0])];
     } else [_unfolded removeIndexes:uids];
     _chosen = chosen, _coming = nil;
     [self _list];
@@ -285,7 +339,7 @@ static NSString *const Groups = @"GroupConversations";
     for (MLServer *s in _servers) if (_doing[s.account.name]) { [statusText setStringValue:_doing[s.account.name]]; return; }
     for (MLServer *s in _servers) if (_failed[s.account.name]) { [statusText setStringValue:_failed[s.account.name]]; return; }
     for (MLServer *s in _servers) if (_missing[s.account.name]) { [statusText setStringValue:[NSString stringWithFormat:@"A rule moves messages to %@, that is not there.", _missing[s.account.name]]]; return; }
-    if ([_chosen count] > 1) { [statusText setStringValue:[NSString stringWithFormat:@"%lu of %lu messages chosen", (unsigned long)[_chosen count], (unsigned long)[_all count]]]; return; }
+    if ([[self _here] count] > 1) { [statusText setStringValue:[NSString stringWithFormat:@"%lu of %lu messages chosen", (unsigned long)[[self _here] count], (unsigned long)[_all count]]]; return; }
     [statusText setStringValue:_path ? [NSString stringWithFormat:[_all count] == 1 ? @"%lu message" : @"%lu messages", (unsigned long)[_all count]] : @""];
 }
 
@@ -308,7 +362,7 @@ static NSString *const Groups = @"GroupConversations";
         MLMailbox *box = nil;
         for (MLRow *row in _rows) if (row.server == _server && [row.box.path isEqualToString:_path]) box = row.box;
         BOOL mine = [box.use isEqualToString:@"sent"] || [box.use isEqualToString:@"drafts"];
-        return mine ? [@"To " stringByAppendingString:m.to] : m.from;
+        return mine || Key(m) > Sent ? [@"To " stringByAppendingString:m.to] : m.from;
     }
     if ([what isEqualToString:@"subject"]) return [m.subject length] ? m.subject : @"(no subject)";
     return m.date ? [self _when:m.date] : @"";
@@ -355,10 +409,16 @@ static NSString *const Groups = @"GroupConversations";
 
 - (NSIndexSet *)_uidsAt:(NSIndexSet *)rows {
     NSMutableIndexSet *uids = [NSMutableIndexSet indexSet];
-    [rows enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) { if (i < [self->_letters count]) for (MLSummary *m in [self _under:i]) [uids addIndex:m.uid]; }];
+    [rows enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) { if (i < [self->_letters count]) for (MLSummary *m in [self _under:i]) [uids addIndex:Key(m)]; }];
     return uids;
 }
 
+// Those that are chosen of the mailbox that is open, without the answers of the person: what something can be done to.
+- (NSIndexSet *)_here {
+    NSMutableIndexSet *uids = _chosen ? [_chosen mutableCopy] : [NSMutableIndexSet indexSet];
+    [uids removeIndexesInRange:NSMakeRange(Sent, Sent)];
+    return uids;
+}
 // Of the list, those that are chosen.
 - (NSArray *)_these { return [_all objectsAtIndexes:[_all indexesOfObjectsPassingTest:^BOOL(MLSummary *m, NSUInteger i, BOOL *stop) { return [self->_chosen containsIndex:m.uid]; }]]; }
 
@@ -367,16 +427,17 @@ static NSString *const Groups = @"GroupConversations";
     MLSummary *m = nil;
     NSIndexSet *at = [messageTable selectedRowIndexes];
     if ([at count] == 1 && [at firstIndex] < [_letters count])
-        for (MLSummary *one in [self _under:[at firstIndex]]) if ([_chosen containsIndex:one.uid]) { m = one; break; }
-    if (m && m.uid == _uid && _message) return;
+        for (MLSummary *one in [self _under:[at firstIndex]]) if ([_chosen containsIndex:Key(one)]) { m = one; break; }
+    if (m && Key(m) == _uid && _message) return;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_seen) object:nil];
     if (!m) { _uid = 0; [self _showMessage:nil]; return; }
-    unsigned uid = _uid = m.uid;
-    NSString *path = _path;
+    NSUInteger uid = _uid = Key(m);
+    NSString *path = _path, *from = uid < Sent ? path : [self _sentOf:_server];
     MLServer *server = _server;
     [self _showMessage:nil];
     [subjectText setStringValue:m.subject ?: @""], [fromText setStringValue:m.from ?: @""];
-    [server readMessage:uid of:path then:^(NSData *raw) {
+    if (!from) return;
+    [server readMessage:m.uid of:from then:^(NSData *raw) {
         // Meanwhile the person may have chosen another.
         if (self->_uid != uid || self->_server != server || ![self->_path isEqualToString:path] || !raw) return;
         [self _showMessage:[[MLMessage alloc] initWithData:raw]];
@@ -385,7 +446,7 @@ static NSString *const Groups = @"GroupConversations";
     }];
 }
 
-- (void)_seen { if (_uid && _message) [self _mark:MLMarkRead as:YES these:[NSIndexSet indexSetWithIndex:_uid]]; }
+- (void)_seen { if (_uid && _uid < Sent && _message) [self _mark:MLMarkRead as:YES these:[NSIndexSet indexSetWithIndex:_uid]]; }
 
 // MARK: - To order them
 
@@ -395,13 +456,13 @@ static NSString *const Groups = @"GroupConversations";
     [self _fill], [self _list];
 }
 
-- (void)markRead:(id)sender { if ([_chosen count]) [self _mark:MLMarkRead as:YES these:_chosen]; else NSBeep(); }
+- (void)markRead:(id)sender { if ([[self _here] count]) [self _mark:MLMarkRead as:YES these:[self _here]]; else NSBeep(); }
 - (void)markUnread:(id)sender {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_seen) object:nil];
-    if ([_chosen count]) [self _mark:MLMarkRead as:NO these:_chosen]; else NSBeep();
+    if ([[self _here] count]) [self _mark:MLMarkRead as:NO these:[self _here]]; else NSBeep();
 }
-- (BOOL)_allFlagged { for (MLSummary *m in [self _these]) if (!m.isFlagged) return NO; return [_chosen count] > 0; }
-- (void)toggleFlag:(id)sender { if ([_chosen count]) [self _mark:MLMarkFlagged as:![self _allFlagged] these:_chosen]; else NSBeep(); }
+- (BOOL)_allFlagged { for (MLSummary *m in [self _these]) if (!m.isFlagged) return NO; return [[self _here] count] > 0; }
+- (void)toggleFlag:(id)sender { if ([[self _here] count]) [self _mark:MLMarkFlagged as:![self _allFlagged] these:[self _here]]; else NSBeep(); }
 
 // They go, and the one that was below them is read; or the one above, if they were the last.
 - (void)_take:(NSIndexSet *)uids with:(void (^)(void))work {
@@ -410,6 +471,7 @@ static NSString *const Groups = @"GroupConversations";
     BOOL passed = NO;
     for (NSUInteger i = 0; i < [_letters count]; i++) {
         NSMutableIndexSet *stay = [[self _uidsAt:[NSIndexSet indexSetWithIndex:i]] mutableCopy];
+        [stay removeIndexesInRange:NSMakeRange(Sent, Sent)];
         NSUInteger had = [stay count];
         [stay removeIndexes:uids];
         if ([stay count] < had) passed = YES, after = nil;
@@ -436,7 +498,7 @@ static NSString *const Groups = @"GroupConversations";
 
 // The servers learn from it: Gmail and iCloud put there the next ones like them. From there, it takes them back to the inbox.
 - (void)toggleJunk:(id)sender {
-    NSIndexSet *uids = _chosen;
+    NSIndexSet *uids = [self _here];
     NSString *use = [self _useOf:_path], *to = nil;
     BOOL back = [use isEqualToString:@"junk"];
     if (![uids count] || [use isEqualToString:@"sent"] || [use isEqualToString:@"drafts"]) { NSBeep(); return; }
@@ -478,7 +540,7 @@ static NSString *const Groups = @"GroupConversations";
 }
 
 - (void)deleteMessages:(id)sender {
-    NSIndexSet *uids = _chosen;
+    NSIndexSet *uids = [self _here];
     if (![uids count] || !_path) { NSBeep(); return; }
     MLServer *server = _server;
     NSString *path = _path, *trash = [self _trashOf:server];
@@ -491,7 +553,7 @@ static NSString *const Groups = @"GroupConversations";
 }
 
 - (void)moveMessages:(id)sender {
-    NSIndexSet *uids = _chosen;
+    NSIndexSet *uids = [self _here];
     if (![uids count] || !_path) { NSBeep(); return; }
     MLServer *server = _server;
     NSString *path = _path;
@@ -530,7 +592,8 @@ static NSString *const Groups = @"GroupConversations";
 - (BOOL)tableView:(NSTableView *)table writeRowsWithIndexes:(NSIndexSet *)rows toPasteboard:(NSPasteboard *)board {
     if (table != messageTable || !_path) return NO;
     NSMutableArray *uids = [NSMutableArray array];
-    [[self _uidsAt:rows] enumerateIndexesUsingBlock:^(NSUInteger uid, BOOL *stop) { [uids addObject:[NSString stringWithFormat:@"%lu", (unsigned long)uid]]; }];
+    [[self _uidsAt:rows] enumerateIndexesUsingBlock:^(NSUInteger uid, BOOL *stop) { if (uid < Sent) [uids addObject:[NSString stringWithFormat:@"%lu", (unsigned long)uid]]; }];
+    if (![uids count]) return NO;
     [board declareTypes:@[ Letters ] owner:nil];
     return [board setPropertyList:@{ @"Account" : _server.account.name, @"Path" : _path, @"Messages" : uids } forType:Letters];
 }
@@ -592,7 +655,7 @@ static NSString *const Groups = @"GroupConversations";
 - (void)server:(MLServer *)server received:(NSUInteger)count { [_owner windowReceives]; }
 
 - (void)applyRules:(id)sender {
-    NSIndexSet *uids = _chosen;
+    NSIndexSet *uids = [self _here];
     if (![uids count] || !_path) { NSBeep(); return; }
     MLServer *server = _server;
     NSString *path = _path;
@@ -843,6 +906,8 @@ static NSString *People(MLMessage *m, NSString *header) {
         [s readMailbox:@"INBOX"];
     }
     if (_path && ![_path isEqualToString:@"INBOX"]) [_server readMailbox:_path];
+    [_asked removeAllObjects];
+    [self _askAnswers];
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
@@ -860,14 +925,14 @@ static NSString *People(MLMessage *m, NSString *header) {
     }
     if (sel_isEqual(a, @selector(addSender:))) return MLIsAddress(self.address) && ![[MLAddressBook shared] has:self.address];
     if (sel_isEqual(a, @selector(reply:)) || sel_isEqual(a, @selector(replyToAll:)) || sel_isEqual(a, @selector(forward:))) return _message != nil;
-    if (sel_isEqual(a, @selector(deleteMessages:)) || sel_isEqual(a, @selector(moveMessages:)) || sel_isEqual(a, @selector(toggleFlag:))) return [_chosen count] > 0;
+    if (sel_isEqual(a, @selector(deleteMessages:)) || sel_isEqual(a, @selector(moveMessages:)) || sel_isEqual(a, @selector(toggleFlag:))) return [[self _here] count] > 0;
     if (sel_isEqual(a, @selector(toggleJunk:))) {
         NSString *use = [self _useOf:_path], *title = [use isEqualToString:@"junk"] ? @"Not Junk" : @"Junk";
         if (![[item title] isEqualToString:title]) [item setTitle:title];
-        return [_chosen count] > 0 && ![use isEqualToString:@"sent"] && ![use isEqualToString:@"drafts"];
+        return [[self _here] count] > 0 && ![use isEqualToString:@"sent"] && ![use isEqualToString:@"drafts"];
     }
     if (sel_isEqual(a, @selector(emptyTrash:))) return [self _trashOf:_server] != nil;
-    if (sel_isEqual(a, @selector(applyRules:))) return [_chosen count] > 0 && [_server.account.rules count];
+    if (sel_isEqual(a, @selector(applyRules:))) return [[self _here] count] > 0 && [_server.account.rules count];
     if (sel_isEqual(a, @selector(markRead:)) || sel_isEqual(a, @selector(markUnread:))) {
         for (MLSummary *m in [self _these]) if (m.isRead != sel_isEqual(a, @selector(markRead:))) return YES;
         return NO;
@@ -900,7 +965,7 @@ static NSString *People(MLMessage *m, NSString *header) {
 - (void)serverChangedMailboxes:(MLServer *)server { [self _fill]; [_owner windowKnowsMailboxesOf:server]; }
 - (void)server:(MLServer *)server changedMailbox:(NSString *)path {
     [self _fill];
-    if (server == _server && [path isEqualToString:_path]) [self _list];
+    if (server == _server && ([path isEqualToString:_path] || ([self _hasAnswers] && [path isEqualToString:[self _sentOf:server]]))) [self _list];
 }
 - (void)server:(MLServer *)server isDoing:(NSString *)what {
     if (what) _doing[server.account.name] = what, [_failed removeObjectForKey:server.account.name];

@@ -38,6 +38,8 @@
 - (void)setServers:(NSArray *)servers;
 - (void)rulesChanged;
 - (void)picturesChanged;
+// Something was sent: what is in Sent may be another.
+- (void)sentBy:(MLServer *)server;
 // Of who wrote the message that is read, or nil.
 @property (readonly) NSString *address;
 - (IBAction)checkMail:(id)sender;

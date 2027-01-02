@@ -145,8 +145,8 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 - Solo la bandeja de entrada se ve al momento; los demás buzones se miran al abrirlos, y *Check* mira el que está abierto.
 - La búsqueda mira en el buzón abierto. Las palabras de dentro de los mensajes las busca el servidor: hace falta conexión, y
   cada uno lo hace a su manera. Gmail encuentra palabras enteras; otros, también trozos.
-- Una conversación tiene los mensajes del buzón abierto: tus respuestas están en *Sent* y no se ven con los demás. Lo que se
-  hace con una que está cerrada se hace con todos sus mensajes.
+- Una conversación tiene los mensajes del buzón abierto y tus respuestas, que están en *Sent*. Lo que se hace con una que está
+  cerrada se hace con todos sus mensajes, menos con tus respuestas. Mientras se busca algo, tus respuestas no se ven.
 - Solo escribe texto sin formato.
 - Las reglas solo actúan con Mail abierto; lo que llegó antes se ordena al abrirlo.
 - Las imágenes de un dominio se ven según la dirección que dice el mensaje. Si tu servidor la marca como falsa
