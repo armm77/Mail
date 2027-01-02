@@ -27,6 +27,8 @@
 - (instancetype)initWithDraft:(MLDraft *)draft server:(MLServer *)server file:(NSString *)file signs:(BOOL)signs owner:(id<MLComposeOwner>)owner;
 @property (readonly) MLServer *server;
 @property (readonly) NSString *file;
+// Those that receive it, like those of MLAddresses.
+@property (readonly) NSArray *people;
 // The message that it answers, if it is an answer.
 @property (readonly) NSString *answers;
 - (void)show;

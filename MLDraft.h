@@ -21,12 +21,16 @@
 // A link of those of mailto:.
 + (MLDraft *)draftForLink:(NSString *)link;
 
+// All of them, like those of MLAddresses.
+- (NSArray *)people;
 // The addresses that receive it. nil if one is not good, that is left in wrong.
 - (NSArray *)receivers:(NSString **)wrong;
 // Whole and ready to travel. The hidden copies are only written in one that is kept.
 - (NSData *)dataToKeep:(BOOL)keep;
 @end
 
+NSArray *MLPeople(NSString *written);
+BOOL MLIsAddress(NSString *address);
 // The person as a header or a field has it: "Name" <address>.
 NSString *MLPerson(NSString *name, NSString *address);
 // The kind of a file, for its name.

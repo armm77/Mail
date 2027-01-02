@@ -7,6 +7,7 @@
 #import "MLRulesPanel.h"
 #import "MLPictures.h"
 #import "MLMasterPanel.h"
+#import "MLAddressBook.h"
 #include <sys/resource.h>
 
 @implementation MLApplication
@@ -240,6 +241,7 @@ static NSString *Place(void) {
 
 - (void)compose:(MLCompose *)compose sent:(NSData *)raw by:(MLServer *)server {
     [self _play:@"Sent"];
+    if ([MLAddressBook learns]) [[MLAddressBook shared] wroteTo:compose.people];
     for (MLServer *s in _servers) {
         NSDictionary *places = [s.store placesOf:compose.answers];
         for (NSString *path in places) [s mark:MLMarkAnswered as:YES messages:places[path] of:path];
@@ -304,6 +306,7 @@ static NSString *Place(void) {
     [server stop];
     [_servers removeObject:server];
     [self _keep:nil for:server.account];
+    [[MLAddressBook shared] setKnows:NO account:[self _keyOf:server.account]];
     [self _save];
     [_window setServers:_servers];
     [[NSFileManager defaultManager] removeItemAtPath:server.store.directory error:NULL];
@@ -329,6 +332,23 @@ static NSString *Place(void) {
 
 - (void)editRules:(id)sender {
     if ([_servers count] && [MLRulesPanel changeRulesOf:_servers first:_window.server from:_window.address]) [self _save], [_window rulesChanged];
+}
+
+- (void)editAddresses:(id)sender { [MLAddressPanel change:[MLAddressBook shared]]; }
+
+// The first time, those of the last messages that were sent: who begins with Mail has written to people before.
+- (void)windowKnowsMailboxesOf:(MLServer *)server {
+    NSString *key = [self _keyOf:server.account];
+    MLAddressBook *book = [MLAddressBook shared];
+    if (![MLAddressBook learns] || [book knows:key]) return;
+    for (MLMailbox *box in [server.store mailboxes]) if ([box.use isEqualToString:@"sent"] && box.canOpen) {
+        [server readReceiversOf:box.path then:^(NSArray *people) {
+            if (!people || [book knows:key]) return;
+            [book setKnows:YES account:key];
+            [book wroteTo:people];
+        }];
+        return;
+    }
 }
 
 - (void)editPictures:(id)sender { if ([MLPicturesPanel changeDomains]) [_window picturesChanged]; }

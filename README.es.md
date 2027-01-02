@@ -14,6 +14,7 @@ el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
   nadie hasta que tú lo digas, para un mensaje, siempre para un dominio o
   para todos
 - Escribir, responder, responder a todos y reenviar, con archivos adjuntos, borradores y una firma para cada cuenta
+- Una libreta de direcciones que completa a quién escribes y se llena sola con las personas a las que has escrito
 - Marcar, borrar y mover los mensajes, uno o varios, también arrastrándolos a un buzón; lo movido se puede deshacer
 - Vaciar la papelera, con una pregunta antes
 - Reglas que ordenan lo que llega, por el remitente, el destinatario o el asunto
@@ -45,9 +46,20 @@ Outlook.com y las demás cuentas de Microsoft no funcionan: solo aceptan OAuth2,
 
 ---
 
+## Direcciones
+
+Escribe unas letras de un nombre o de una dirección en *To*, *Copy* o *Hidden Copy*, y debajo salen las personas que
+encajan. Las flechas eligen, *Return* o *Tab* ponen la elegida y *Escape* quita la lista.
+
+Las personas a las que escribes se añaden solas. La primera vez, Mail mira también para quién eran los últimos 500 mensajes
+enviados de cada cuenta. Quienes te escriben no se añaden, porque cualquiera puede escribir: para eso está
+*Message > Add Sender to Addresses*. En *Write > Addresses...* se añaden, se quitan y se les cambia el nombre, y eso se puede desactivar.
+
+---
+
 ## Qué se guarda y dónde
 
-El correo está en `~/Library/Mail`, que solo puedes leer tú: un índice, los mensajes leídos y los borradores. Las cuentas,
+El correo está en `~/Library/Mail`, que solo puedes leer tú: un índice, los mensajes leídos, los borradores y las direcciones. Las cuentas,
 las firmas y las reglas están en las preferencias, `~/Library/Preferences/Mail.plist`.
 **Nada de eso está cifrado.** La contraseña también se guarda ahí, en el archivo `Passwords`, solo si eliges
 *Keep the password in this computer*; si no, se pide cada vez.
@@ -129,7 +141,8 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 - Las reglas solo actúan con Mail abierto; lo que llegó antes se ordena al abrirlo.
 - Las imágenes de un dominio se ven según la dirección que dice el mensaje. Si tu servidor la marca como falsa
   (`dmarc=fail`), o está en el correo basura, no se ven; no todos los servidores la marcan.
-- No hay libreta de direcciones, y los mensajes no se firman ni se cifran digitalmente.
+- Las direcciones se quedan en este ordenador: no son las de Google ni las de iCloud.
+- Los mensajes no se firman ni se cifran digitalmente.
 
 ---
 

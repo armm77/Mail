@@ -714,6 +714,43 @@ static NSArray *Summaries(clist *result) {
     } urgent:YES];
 }
 
+// Nobody asked for it: if it cannot be, nothing is said, and it is tried another day.
+- (NSArray *)_receiversOf:(NSString *)path {
+    if (![self _open:path again:YES]) return nil;
+    unsigned exists = _imap->imap_selection_info->sel_exists;
+    NSMutableArray *all = [NSMutableArray array];
+    if (!exists) return all;
+    clist *names = clist_new(), *result = NULL;
+    static const char *const those[] = { "To", "Cc", "Date" };
+    for (int i = 0; i < 3; i++) clist_append(names, strdup(those[i]));
+    struct mailimap_set *set = mailimap_set_new_interval(exists > 500 ? exists - 499 : 1, exists);
+    struct mailimap_fetch_type *type = mailimap_fetch_type_new_fetch_att(mailimap_fetch_att_new_body_peek_section(mailimap_section_new_header_fields(mailimap_header_list_new(names))));
+    int code = mailimap_fetch(_imap, set, type, &result);
+    mailimap_set_free(set), mailimap_fetch_type_free(type);
+    if (code != MAILIMAP_NO_ERROR) return nil;
+    for (clistiter *i = result ? clist_begin(result) : NULL; i; i = clist_next(i)) {
+        struct mailimap_msg_att *att = clist_content(i);
+        for (clistiter *k = clist_begin(att->att_list); k; k = clist_next(k)) {
+            struct mailimap_msg_att_item *item = clist_content(k);
+            struct mailimap_msg_att_static *s = item->att_type == MAILIMAP_MSG_ATT_ITEM_STATIC ? item->att_data.att_static : NULL;
+            if (!s || s->att_type != MAILIMAP_MSG_ATT_BODY_SECTION || !s->att_data.att_body_section || !s->att_data.att_body_section->sec_body_part) continue;
+            NSDictionary *headers = MLHeaders([NSData dataWithBytes:s->att_data.att_body_section->sec_body_part length:s->att_data.att_body_section->sec_length]);
+            double date = headers[@"date"] ? MLDateOfHeader(MLDecodedHeader(headers[@"date"])) : 0;
+            for (NSString *name in @[ @"to", @"cc" ]) for (NSDictionary *who in MLAddresses(headers[name]))
+                [all addObject:@{ @"name" : who[@"name"], @"address" : who[@"address"], @"date" : @(date) }];
+        }
+    }
+    if (result) mailimap_fetch_list_free(result);
+    return all;
+}
+
+- (void)readReceiversOf:(NSString *)path then:(void (^)(NSArray *))then {
+    [self _later:^{
+        NSArray *people = [self _receiversOf:path];
+        [self _say:^(id<MLServerDelegate> d) { then(people); }];
+    } urgent:NO];
+}
+
 // With the mailbox read to the end. The first time only where it ends is noted: the rules are for what arrives from then on.
 - (void)_arrivedIn:(NSString *)path {
     MLMailbox *box = [_store mailboxAtPath:path];

@@ -19,6 +19,7 @@
 - (void)newMessage:(id)sender;
 - (void)openDraft:(id)sender;
 - (void)editPictures:(id)sender;
+- (void)editAddresses:(id)sender;
 - (void)editMaster:(id)sender;
 - (void)toggleSounds:(id)sender;
 @end

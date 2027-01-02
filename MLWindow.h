@@ -8,6 +8,8 @@
 // YES if it can be tried again.
 - (BOOL)windowAsksPassword:(MLServer *)server saying:(NSString *)why;
 - (void)windowTrusts:(MLServer *)server print:(NSString *)print;
+// They were read, and which one is which is known.
+- (void)windowKnowsMailboxesOf:(MLServer *)server;
 // The passwords that are kept. NO if they stay closed.
 - (BOOL)windowUnlocks;
 // In a window of its own.

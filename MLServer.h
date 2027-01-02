@@ -72,6 +72,8 @@ extern NSString *const MLErrorPrint;
 - (void)readMessage:(unsigned)uid of:(NSString *)path then:(void (^)(NSData *raw))then;
 // What the rules need to know of them: number -> MLLetter. nil if it could not be.
 - (void)readLetters:(NSIndexSet *)uids of:(NSString *)path then:(void (^)(NSDictionary *letters))then;
+// Who the last messages of one were for, each with the date of its message, for the addresses. nil if it could not be.
+- (void)readReceiversOf:(NSString *)path then:(void (^)(NSArray *people))then;
 // In the mailbox of what was sent, for the servers that do not do it by themselves.
 - (void)leaveCopy:(NSData *)raw then:(void (^)(BOOL left))then;
 // These are seen at once in the store, and go to the server later; if it cannot be, they are undone.

@@ -1,0 +1,25 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	);
+	Super = NSObject;
+    };
+    MLAddressPanel = {
+	Actions = (
+	    "addPerson:",
+	    "removePerson:",
+	    "ok:",
+	    "cancel:"
+	);
+	Outlets = (
+	    window,
+	    peopleTable,
+	    nameField,
+	    addressField,
+	    learnButton,
+	    removeButton
+	);
+	Super = NSObject;
+    };
+}

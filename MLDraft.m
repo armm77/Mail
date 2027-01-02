@@ -56,9 +56,9 @@ NSString *MLPerson(NSString *name, NSString *address) {
     return [NSString stringWithFormat:@"%@ <%@>", [name rangeOfCharacterFromSet:odd].length ? Quoted(name) : name, address ?: @""];
 }
 
-static NSArray *People(NSString *written) { return MLAddresses([OneLine(written) dataUsingEncoding:NSUTF8StringEncoding]); }
+NSArray *MLPeople(NSString *written) { return MLAddresses([OneLine(written) dataUsingEncoding:NSUTF8StringEncoding]); }
 
-static BOOL IsAddress(NSString *a) {
+BOOL MLIsAddress(NSString *a) {
     NSArray *two = [a componentsSeparatedByString:@"@"];
     if (!IsPlain(a) || [two count] != 2 || ![two[0] length] || ![two[1] length] || [a length] > 254) return NO;
     return ![a rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@" <>()[]\\,;:\""]].length && ![two[1] hasPrefix:@"."] && ![two[1] hasSuffix:@"."];
@@ -67,7 +67,7 @@ static BOOL IsAddress(NSString *a) {
 // One in each line, so that none is too long.
 static NSString *PeopleHeader(NSString *written) {
     NSMutableArray *all = [NSMutableArray array];
-    for (NSDictionary *who in People(written)) {
+    for (NSDictionary *who in MLPeople(written)) {
         NSString *name = who[@"name"], *address = who[@"address"];
         if (![name length]) [all addObject:OneLine(address)];
         else [all addObject:[NSString stringWithFormat:@"%@ <%@>", IsPlain(name) ? Quoted(name) : Encoded(name), OneLine(address)]];
@@ -184,12 +184,14 @@ static NSString *NameOfPart(NSString *name) {
     return all;
 }
 
+- (NSArray *)people { return MLPeople([@[ _to ?: @"", _cc ?: @"", _bcc ?: @"" ] componentsJoinedByString:@", "]); }
+
 - (NSArray *)receivers:(NSString **)wrong {
     NSMutableArray *all = [NSMutableArray array];
     NSMutableSet *seen = [NSMutableSet set];
-    for (NSString *line in @[ _to ?: @"", _cc ?: @"", _bcc ?: @"" ]) for (NSDictionary *who in People(line)) {
+    for (NSString *line in @[ _to ?: @"", _cc ?: @"", _bcc ?: @"" ]) for (NSDictionary *who in MLPeople(line)) {
         NSString *address = who[@"address"];
-        if (!IsAddress(address)) { *wrong = [address length] ? address : who[@"name"]; return nil; }
+        if (!MLIsAddress(address)) { *wrong = [address length] ? address : who[@"name"]; return nil; }
         if ([seen containsObject:[address lowercaseString]]) continue;
         [seen addObject:[address lowercaseString]];
         [all addObject:address];

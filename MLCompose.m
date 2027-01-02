@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #import "MLCompose.h"
 #import "MLSender.h"
+#import "MLCompleter.h"
 #include <time.h>
 
 @implementation MLCompose {
@@ -13,6 +14,7 @@
     BOOL _sending, _done;
     // The signature that is in the text, and the words of the other message, that go after it.
     NSString *_signature, *_quote;
+    MLCompleter *_completer;
 }
 
 // The line of two dashes and a blank is how the programs of mail know where it begins.
@@ -54,6 +56,7 @@ static NSRange Find(NSString *text, NSString *signature) {
         [textView setFont:[NSFont userFontOfSize:12]];
         [textView setAllowsUndo:YES];
         [textView setSelectedRange:NSMakeRange(0, 0)];
+        _completer = [[MLCompleter alloc] initWithFields:@[ toField, ccField, bccField ] book:[MLAddressBook shared]];
         [self _showParts];
         [self _showTitle];
         _kept = [self _state];
@@ -223,7 +226,7 @@ static NSString *Size(NSUInteger n) {
 }
 
 - (BOOL)windowShouldClose:(id)sender { return [self mayClose]; }
-- (void)windowWillClose:(NSNotification *)notification { _done = YES; [window setDelegate:nil]; [_owner composeEnded:self]; }
+- (void)windowWillClose:(NSNotification *)notification { _done = YES; [_completer stop]; [window setDelegate:nil]; [_owner composeEnded:self]; }
 
 // MARK: - To send it
 
@@ -241,6 +244,7 @@ static NSString *Size(NSUInteger n) {
     MLDraft *draft = [self _draft];
     NSString *wrong = nil;
     NSArray *receivers = [draft receivers:&wrong];
+    _people = [draft people];
     if (wrong) { NSRunAlertPanel(@"Send", @"“%@” is not a mail address. They are written like name@place.com, with commas between them.", @"OK", nil, nil, wrong); return; }
     if (![receivers count]) { NSRunAlertPanel(@"Send", @"Write who the message is for.", @"OK", nil, nil); [window makeFirstResponder:toField]; return; }
     if (![[draft.subject stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] length]

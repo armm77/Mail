@@ -10,6 +10,7 @@
 	    "nextMessage:",
 	    "previousMessage:",
 	    "savePart:",
+	    "addSender:",
 	    "toggleHeaders:",
 	    "togglePlain:",
 	    "showPictures:",
@@ -53,7 +54,8 @@
 	    "showMail:",
 	    "toggleSounds:",
 	    "newMessage:",
-	    "openDraft:"
+	    "openDraft:",
+	    "editAddresses:"
 	);
 	Outlets = (
 	);

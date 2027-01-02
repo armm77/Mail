@@ -34,6 +34,8 @@ Mail_OBJC_FILES = \
 	MLRulesPanel.m \
 	MLPictures.m \
 	MLPasswords.m \
+	MLAddressBook.m \
+	MLCompleter.m \
 	MLMasterPanel.m \
 	MLController.m \
 	Mail_main.m
@@ -57,6 +59,8 @@ Mail_HEADER_FILES = \
 	MLRulesPanel.h \
 	MLPictures.h \
 	MLPasswords.h \
+	MLAddressBook.h \
+	MLCompleter.h \
 	MLMasterPanel.h \
 	MLController.h
 
@@ -87,6 +91,7 @@ Mail_LOCALIZED_RESOURCE_FILES = \
 	RulesPanel.gorm \
 	PicturesPanel.gorm \
 	UnlockPanel.gorm \
+	AddressPanel.gorm \
 	MasterPanel.gorm \
 	InfoPanel.gorm
 

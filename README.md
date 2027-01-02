@@ -13,6 +13,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
 - Messages written as a page are seen as such, without programs inside and without asking for pictures to anybody
   until you say so, for one message, always for a domain or for all
 - Write, reply, reply to all and forward, with attachments, drafts and a signature for each account
+- An address book that completes who you write to, and fills itself with the people you have written to
 - Mark, flag, delete and move the messages, one or many, also by dragging them to a mailbox; moves can be undone
 - Empty the Trash, after asking
 - Rules that put in order what arrives, by the sender, the receiver or the subject
@@ -44,9 +45,20 @@ Outlook.com and the other accounts of Microsoft do not work: they only take OAut
 
 ---
 
+## Addresses
+
+Write some letters of a name or an address in *To*, *Copy* or *Hidden Copy*, and the people that fit come out below. The
+arrows choose, *Return* or *Tab* put the one that is chosen, and *Escape* takes the list away.
+
+The people you write to are added by themselves. The first time, Mail also looks at who the last 500 messages that each
+account sent were for. Those who write to you are not added, because anybody can write: for that there is
+*Message > Add Sender to Addresses*. In *Write > Addresses...* they are added, removed and renamed, and that can be turned off.
+
+---
+
 ## What is kept, and where
 
-The mail is in `~/Library/Mail`, that only you can read: an index, the messages that were read and the drafts. The accounts,
+The mail is in `~/Library/Mail`, that only you can read: an index, the messages that were read, the drafts and the addresses. The accounts,
 the signatures and the rules are in the preferences, `~/Library/Preferences/Mail.plist`.
 **None of that is encrypted.** The password is kept there too, in the file `Passwords`, only if you choose
 *Keep the password in this computer*; if not, it is asked for each time.
@@ -128,7 +140,8 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 - The rules work only while Mail is open; what arrived before is put in order when it opens.
 - The pictures of a domain are shown by the address that the message says. If your server marks it as false
   (`dmarc=fail`), or it is in the junk, they are not; not all the servers mark it.
-- There is no address book, and messages are neither signed nor encrypted.
+- The addresses stay in this computer: they are not those of Google or iCloud.
+- Messages are neither signed nor encrypted.
 
 ---
 

@@ -5,6 +5,7 @@
 #import "MLPictures.h"
 #import "MLMovePanel.h"
 #import "MLText.h"
+#import "MLAddressBook.h"
 
 // A line of the list of the left: an account, or a mailbox of it.
 @interface MLRow : NSObject
@@ -596,6 +597,14 @@ static NSString *People(MLMessage *m, NSString *header) {
 // MARK: - To write
 
 - (void)writeMessage:(id)sender { [_owner windowWrites:[MLDraft new] from:_server]; }
+// Only of who the person wants: anybody can write.
+- (void)addSender:(id)sender {
+    NSDictionary *who = [[_message people:@"from"] firstObject];
+    if (!MLIsAddress(who[@"address"])) { NSBeep(); return; }
+    [[MLAddressBook shared] add:who];
+    [statusText setStringValue:[NSString stringWithFormat:@"%@ is in the addresses.", who[@"address"]]];
+}
+
 - (void)reply:(id)sender { if (_message) [_owner windowWrites:[MLDraft answerTo:_message all:NO mine:[_owner addresses]] from:_server]; else NSBeep(); }
 - (void)replyToAll:(id)sender { if (_message) [_owner windowWrites:[MLDraft answerTo:_message all:YES mine:[_owner addresses]] from:_server]; else NSBeep(); }
 - (void)forward:(id)sender { if (_message) [_owner windowWrites:[MLDraft forwardOf:_message] from:_server]; else NSBeep(); }
@@ -669,6 +678,7 @@ static NSString *People(MLMessage *m, NSString *header) {
         if (![[item title] isEqualToString:title]) [item setTitle:title];
         return domain && _page && ![MLPictures areOfAll];
     }
+    if (sel_isEqual(a, @selector(addSender:))) return MLIsAddress(self.address) && ![[MLAddressBook shared] has:self.address];
     if (sel_isEqual(a, @selector(reply:)) || sel_isEqual(a, @selector(replyToAll:)) || sel_isEqual(a, @selector(forward:))) return _message != nil;
     if (sel_isEqual(a, @selector(deleteMessages:)) || sel_isEqual(a, @selector(moveMessages:)) || sel_isEqual(a, @selector(toggleFlag:))) return [_chosen count] > 0;
     if (sel_isEqual(a, @selector(emptyTrash:))) return [self _trashOf:_server] != nil;
@@ -702,7 +712,7 @@ static NSString *People(MLMessage *m, NSString *header) {
 
 // MARK: - News of the servers
 
-- (void)serverChangedMailboxes:(MLServer *)server { [self _fill]; }
+- (void)serverChangedMailboxes:(MLServer *)server { [self _fill]; [_owner windowKnowsMailboxesOf:server]; }
 - (void)server:(MLServer *)server changedMailbox:(NSString *)path {
     [self _fill];
     if (server == _server && [path isEqualToString:_path]) [self _list];
