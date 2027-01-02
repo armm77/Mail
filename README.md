@@ -70,6 +70,10 @@ that watches what you type or the memory of Mail while it is open.
 
 If the certificate of a server is not good, Mail stops before it says your password, and tells you why.
 
+The messages written as a page are drawn by another program, that is not told your passwords. With WebKitGTK in Linux (Debian)
+what reads the page is also shut in with `bubblewrap`: it has no network, screen or keyboard, and it does not see your
+documents or your mail. Qt WebEngine is not shut in like that in FreeBSD: keep it up to date.
+
 ---
 
 ## Requirements

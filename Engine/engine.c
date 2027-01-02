@@ -199,6 +199,22 @@ static gboolean orders(int in, GIOCondition condition, gpointer data) {
     return TRUE;
 }
 
+// What reads the page is shut in: whatever is wrong in WebKit, it sees neither the network nor the files of the person.
+// Where the system does not let anybody do it, WebKit would end instead of drawing, so it is tried before.
+static void shut_in(void) {
+#ifdef __linux__
+    char *try[] = { "bwrap", "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "true", NULL };
+    int status = 0;
+    if (g_spawn_sync(NULL, try, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL, &status, NULL)
+        && g_spawn_check_wait_status(status, NULL)) {
+        webkit_web_context_set_sandbox_enabled(context, TRUE);
+        // Nor the screen and the keys: this program, that has X open already, is the one that shows what it draws.
+        g_unsetenv("DISPLAY");
+        g_setenv("XAUTHORITY", "/dev/null", TRUE);
+    } else g_printerr("MailEngine: this system does not let bubblewrap work, and the messages are drawn without shutting them in.\n");
+#endif
+}
+
 // The window of the message is inside one of Mail, and goes away with it at any time.
 static XErrorHandler gdkErrors;
 static int x_error(Display *display, XErrorEvent *error) {
@@ -217,6 +233,8 @@ int main(int argc, char *argv[]) {
     close(nothing);
     setrlimit(RLIMIT_CORE, &(struct rlimit){ 0, 0 });
     g_setenv("NO_AT_BRIDGE", "1", TRUE);
+    // A message has nothing to say to the other programs; and WebKit, shut in, waits for them for ever.
+    g_unsetenv("DBUS_SESSION_BUS_ADDRESS");
     gdk_set_allowed_backends("x11");
     gtk_init(&argc, &argv);
     gdkErrors = XSetErrorHandler(x_error);
@@ -224,6 +242,7 @@ int main(int argc, char *argv[]) {
 
     // Only in memory.
     context = webkit_web_context_new_ephemeral();
+    shut_in();
     webkit_web_context_set_cache_model(context, WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER);
     webkit_cookie_manager_set_accept_policy(webkit_web_context_get_cookie_manager(context), WEBKIT_COOKIE_POLICY_ACCEPT_NEVER);
     webkit_web_context_register_uri_scheme(context, "message", asked_page, NULL, NULL);

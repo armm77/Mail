@@ -71,6 +71,10 @@ o la memoria de Mail mientras está abierto.
 
 Si el certificado de un servidor no es bueno, Mail se detiene antes de decir tu contraseña y te explica por qué.
 
+Los mensajes escritos como página los dibuja otro programa, que no recibe tus contraseñas. Con WebKitGTK en Linux (Debian), la
+parte que lee la página está además encerrada con `bubblewrap`: no tiene red, pantalla ni teclado, y no ve tus documentos
+ni tu correo. En FreeBSD, Qt WebEngine no está encerrado así: mantenlo actualizado.
+
 ---
 
 ## Requisitos
