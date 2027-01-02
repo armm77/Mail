@@ -17,6 +17,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
 - Mark, flag, delete and move the messages, one or many, also by dragging them to a mailbox; moves can be undone
 - Empty the Trash, after asking
 - Rules that put in order what arrives, by the sender, the receiver or the subject
+- New mail is seen at once, if the server can tell it (IDLE), and every five minutes if it cannot
 - The icon says how many messages are not read, and two sounds tell that mail arrived or was sent; they can be turned off
 - What was read stays in the computer, and is seen again without a connection
 - Before a link is opened in the browser, Mail says where it really goes and asks
@@ -138,7 +139,7 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 
 ## Known limits
 
-- It looks for new mail every five minutes, and when you press *Check*.
+- Only the inbox is seen at once; the other mailboxes are looked at when you open them, and *Check* looks at the one that is open.
 - The search looks at the names and the subjects, not at the words inside the messages.
 - It writes plain text only.
 - The rules work only while Mail is open; what arrived before is put in order when it opens.

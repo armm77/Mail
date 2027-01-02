@@ -2,7 +2,13 @@
 #import "MLServer.h"
 #import "MLText.h"
 #import "MLSecure.h"
+#include <time.h>
+#include <unistd.h>
+#include <errno.h>
+#include <poll.h>
+#include <fcntl.h>
 #include <signal.h>
+#include <sys/socket.h>
 
 NSString *const MLErrorDomain = @"MLErrorDomain";
 NSString *const MLErrorPrint = @"MLErrorPrint";
@@ -73,6 +79,13 @@ NSString *MLCleanSignature(NSString *written) {
     // After a refusal it does not insist by itself: some servers lock the account.
     NSString *_refused;
     NSUInteger _changes;
+    // What takes it out of listening, and if it is.
+    int _wake[2];
+    BOOL _listening;
+    // Only of the thread: how the inbox was when it was read, if the server cannot tell, and when it last went away.
+    unsigned _exists, _next;
+    BOOL _deaf;
+    time_t _gone;
     // path -> the number of one that went and came back -> the new one that it has.
     NSMutableDictionary *_renamed;
 }
@@ -83,12 +96,16 @@ NSString *MLCleanSignature(NSString *written) {
         _bell = [NSCondition new];
         _urgent = [NSMutableArray array], _waiting = [NSMutableArray array], _pending = [NSMutableSet set];
         _renamed = [NSMutableDictionary dictionary];
+        if (pipe(_wake)) _wake[0] = _wake[1] = -1;
+        for (int i = 0; i < 2; i++) fcntl(_wake[i], F_SETFL, O_NONBLOCK), fcntl(_wake[i], F_SETFD, FD_CLOEXEC);
         // A connection that is cut is an error, not the end of the program.
         signal(SIGPIPE, SIG_IGN);
         [NSThread detachNewThreadSelector:@selector(_work) toTarget:self withObject:nil];
     }
     return self;
 }
+
+- (void)dealloc { for (int i = 0; i < 2; i++) if (_wake[i] >= 0) close(_wake[i]); }
 
 - (void)leaveCopy:(NSData *)raw then:(void (^)(BOOL left))then {
     [self _later:^{
@@ -115,22 +132,44 @@ NSString *MLCleanSignature(NSString *written) {
     [_bell lock];
     _ended = YES;
     [_urgent removeAllObjects], [_waiting removeAllObjects];
-    [_bell signal];
+    [self _ring];
     [_bell unlock];
 }
 
 - (void)_later:(void (^)(void))work urgent:(BOOL)urgent {
     [_bell lock];
     if (!_ended) [urgent ? _urgent : _waiting addObject:[work copy]];
-    [_bell signal];
+    [self _ring];
     [_bell unlock];
+}
+// With the bell locked.
+- (void)_ring {
+    [_bell signal];
+    if (_listening) (void)!write(_wake[1], "", 1);
 }
 
 - (void)_work {
     for (;;) @autoreleasepool {
         [_bell lock];
-        while (!_ended && ![_urgent count] && ![_waiting count]) [_bell wait];
+        // After a little rest it listens: the person may be going from one message to another.
+        BOOL listens = _imap && !_deaf && _wake[0] >= 0;
+        NSDate *until = [NSDate dateWithTimeIntervalSinceNow:3];
+        while (!_ended && ![_urgent count] && ![_waiting count]) {
+            if (!listens) [_bell wait];
+            else if (![_bell waitUntilDate:until]) break;
+        }
         if (_ended) { [_bell unlock]; break; }
+        if (![_urgent count] && ![_waiting count]) {
+            _listening = YES;
+            [_bell unlock];
+            [self _listen];
+            [_bell lock];
+            _listening = NO;
+            char some[16];
+            while (read(_wake[0], some, sizeof some) > 0);
+            [_bell unlock];
+            continue;
+        }
         NSMutableArray *from = [_urgent count] ? _urgent : _waiting;
         void (^work)(void) = from[0];
         [from removeObjectAtIndex:0];
@@ -156,6 +195,8 @@ NSString *MLCleanSignature(NSString *written) {
 - (void)_close:(BOOL)politely {
     if (!_imap) return;
     if (politely && _imap->imap_stream) mailimap_logout(_imap);
+    // libetpan says goodbye by itself, and would wait for the answer of one that is dead.
+    else if (_imap->imap_stream) shutdown(mailstream_low_get_fd(mailstream_get_low(_imap->imap_stream)), SHUT_RDWR);
     mailimap_free(_imap);
     _imap = NULL, _open = nil, _box = nil;
 }
@@ -190,6 +231,7 @@ NSString *MLCleanSignature(NSString *written) {
 - (BOOL)_reach {
     [self _doing:[NSString stringWithFormat:@"Connecting to %@", _account.host]];
     _imap = mailimap_new(0, NULL);
+    _deaf = NO;
     mailimap_set_timeout(_imap, 60);
     int code = mailimap_ssl_connect_with_callback(_imap, [_account.host UTF8String], _account.port, MLNamed, (void *)[_account.host UTF8String]);
     if (code != MAILIMAP_NO_ERROR_AUTHENTICATED && code != MAILIMAP_NO_ERROR_NON_AUTHENTICATED)
@@ -623,6 +665,7 @@ static NSArray *Summaries(clist *result) {
     [self _doing:[NSString stringWithFormat:@"Looking at %@", name]];
     MLMailbox *box = _box;
     unsigned exists = _imap->imap_selection_info->sel_exists;
+    if ([box.use isEqualToString:@"inbox"]) _exists = exists, _next = _imap->imap_selection_info->sel_uidnext;
     NSIndexSet *had = [_store uidsIn:box];
     // All the numbers and their marks: that says what is new, what is gone and what changed.
     __block clist *result = NULL;
@@ -667,6 +710,54 @@ static NSArray *Summaries(clist *result) {
     [self _changed:path];
     if ([left count]) [self _later:^{ [self _readSome:left of:path all:all]; } urgent:NO];
     else { [self _done:path]; [self _arrivedIn:path]; }
+}
+
+// MARK: - To know it at once
+
+// The server says by itself what happens in the inbox (IDLE), until there is something to do. Nobody asked for it: when it
+// cannot be, nothing is said, and the mail is looked at from time to time as always.
+- (void)_listen {
+    NSString *path = nil;
+    for (MLMailbox *box in [_store mailboxes]) if ([box.use isEqualToString:@"inbox"] && box.canOpen) path = box.path;
+    if (!path || !mailimap_has_idle(_imap)) { _deaf = YES; return; }
+    _open = nil;
+    if (mailimap_examine(_imap, [path UTF8String]) != MAILIMAP_NO_ERROR || !_imap->imap_selection_info) { [self _gone:path]; return; }
+    // What came since it was read would not be told.
+    if (_imap->imap_selection_info->sel_exists != _exists || _imap->imap_selection_info->sel_uidnext != _next) { [self readMailbox:path]; return; }
+    int code = mailimap_idle(_imap);
+    if (code == MAILIMAP_ERROR_STREAM || code == MAILIMAP_ERROR_PARSE) { [self _gone:path]; return; }
+    if (code != MAILIMAP_NO_ERROR) { _deaf = YES; return; }
+    mailstream *stream = _imap->imap_stream;
+    MMAPString *line = mmap_string_new("");
+    BOOL lost = NO, news = NO;
+    while (!lost && !news) {
+        if (!stream->read_buffer_len) {
+            struct pollfd from[2] = { { .fd = mailimap_idle_get_fd(_imap), .events = POLLIN }, { .fd = _wake[0], .events = POLLIN } };
+            // The servers tire after half an hour.
+            int n = poll(from, 2, 20 * 60 * 1000);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0 || from[1].revents) break;
+        }
+        const char *said = mailstream_read_line_remove_eol(stream, line);
+        // Some only say that they are still there.
+        if (!said || !strncasecmp(said, "* BYE", 5)) lost = YES;
+        else news = !strncmp(said, "* ", 2) && strncasecmp(said, "* OK", 4);
+    }
+    mmap_string_free(line);
+    // The computer may have slept, or changed its network: the person does not wait a minute to know it.
+    mailstream_low_set_timeout(mailstream_get_low(stream), 15);
+    if (lost || mailimap_idle_done(_imap) != MAILIMAP_NO_ERROR) { [self _gone:path]; return; }
+    mailstream_low_set_timeout(mailstream_get_low(stream), 60);
+    if (news) [self readMailbox:path];
+}
+
+// It connects again, but not one time after another.
+- (void)_gone:(NSString *)path {
+    [self _close:NO];
+    time_t now = time(NULL);
+    if (now - _gone < 60) return;
+    _gone = now;
+    [self readMailbox:path];
 }
 
 // MARK: - For the rules

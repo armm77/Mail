@@ -18,6 +18,7 @@ el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
 - Marcar, borrar y mover los mensajes, uno o varios, también arrastrándolos a un buzón; lo movido se puede deshacer
 - Vaciar la papelera, con una pregunta antes
 - Reglas que ordenan lo que llega, por el remitente, el destinatario o el asunto
+- El correo nuevo se ve al momento, si el servidor sabe avisar (IDLE), y cada cinco minutos si no sabe
 - El icono dice cuántos mensajes hay sin leer, y dos sonidos avisan de que llegó o se envió correo; se pueden apagar
 - Lo leído se queda en el equipo y se vuelve a ver sin conexión
 - Antes de abrir un enlace en el navegador, Mail dice a dónde va de verdad y pregunta
@@ -139,7 +140,7 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 
 ## Límites conocidos
 
-- Mira si hay correo nuevo cada cinco minutos, y al pulsar *Check*.
+- Solo la bandeja de entrada se ve al momento; los demás buzones se miran al abrirlos, y *Check* mira el que está abierto.
 - La búsqueda mira los nombres y los asuntos, no las palabras de dentro de los mensajes.
 - Solo escribe texto sin formato.
 - Las reglas solo actúan con Mail abierto; lo que llegó antes se ordena al abrirlo.
