@@ -52,6 +52,11 @@ las firmas y las reglas están en las preferencias, `~/Library/Preferences/Mail.
 **Nada de eso está cifrado.** La contraseña también se guarda ahí, en el archivo `Passwords`, solo si eliges
 *Keep the password in this computer*; si no, se pide cada vez.
 
+Con *Accounts > Master Password...* las contraseñas de tus cuentas se cifran (AES-256, y PBKDF2 para crear la clave).
+Mail pide la contraseña maestra una vez, al abrirse. Si la olvidas, nadie puede averiguarla: *Forgotten...* borra las
+contraseñas guardadas, y tu correo se queda. No cifra el correo, ni te protege de un programa que vigile lo que escribes
+o la memoria de Mail mientras está abierto.
+
 Si el certificado de un servidor no es bueno, Mail se detiene antes de decir tu contraseña y te explica por qué.
 
 ---

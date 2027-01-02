@@ -48,8 +48,13 @@ Outlook.com and the other accounts of Microsoft do not work: they only take OAut
 
 The mail is in `~/Library/Mail`, that only you can read: an index, the messages that were read and the drafts. The accounts,
 the signatures and the rules are in the preferences, `~/Library/Preferences/Mail.plist`.
-**None of it is encrypted.** The password is kept there too, in the file `Passwords`, only if you choose
+**None of that is encrypted.** The password is kept there too, in the file `Passwords`, only if you choose
 *Keep the password in this computer*; if not, it is asked for each time.
+
+With *Accounts > Master Password...* the passwords of your accounts are encrypted (AES-256, and PBKDF2 to make the key).
+Mail asks for the master password once, when it opens. If you forget it nobody can find it out: *Forgotten...* deletes the
+passwords that were kept, and your mail stays. It does not encrypt the mail, and it does not protect you from a program
+that watches what you type or the memory of Mail while it is open.
 
 If the certificate of a server is not good, Mail stops before it says your password, and tells you why.
 

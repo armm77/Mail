@@ -1,11 +1,11 @@
 {
     APPCLASS = MLApplication; 
     FILESTABLE = {
-        CLASSES = (MLText.m, MLMessage.m, MLStore.m, MLSecure.m, MLServer.m, MLDraft.m, MLSender.m, MLPage.m, MLWindow.m, MLCompose.m, MLAccountPanel.m, MLMovePanel.m, MLTable.m, MLSignaturePanel.m, MLRule.m, MLRulesPanel.m, MLPictures.m, MLController.m); 
+        CLASSES = (MLText.m, MLMessage.m, MLStore.m, MLSecure.m, MLServer.m, MLDraft.m, MLSender.m, MLPage.m, MLWindow.m, MLCompose.m, MLAccountPanel.m, MLMovePanel.m, MLTable.m, MLSignaturePanel.m, MLRule.m, MLRulesPanel.m, MLPictures.m, MLPasswords.m, MLMasterPanel.m, MLController.m); 
         FRAMEWORKS = (AppKit.framework, Foundation.framework); 
-        H_FILES = (MLText.h, MLMessage.h, MLStore.h, MLSecure.h, MLServer.h, MLDraft.h, MLSender.h, MLPage.h, MLWindow.h, MLCompose.h, MLAccountPanel.h, MLMovePanel.h, MLTable.h, MLSignaturePanel.h, MLRule.h, MLRulesPanel.h, MLPictures.h, MLController.h); 
+        H_FILES = (MLText.h, MLMessage.h, MLStore.h, MLSecure.h, MLServer.h, MLDraft.h, MLSender.h, MLPage.h, MLWindow.h, MLCompose.h, MLAccountPanel.h, MLMovePanel.h, MLTable.h, MLSignaturePanel.h, MLRule.h, MLRulesPanel.h, MLPictures.h, MLPasswords.h, MLMasterPanel.h, MLController.h); 
         IMAGES = (Images/Mail.tiff, Images/CheckMail.tiff, Images/PreviousMessage.tiff, Images/NextMessage.tiff, Images/WriteMessage.tiff, Images/Reply.tiff, Images/ReplyAll.tiff, Images/Forward.tiff, Images/Send.tiff, Images/Attach.tiff, Images/DeleteMessage.tiff, Images/MoveMessage.tiff); 
-        INTERFACES = (Mail.gorm, MailWindow.gorm, AccountPanel.gorm, ComposeWindow.gorm, MovePanel.gorm, SignaturePanel.gorm, RulesPanel.gorm, PicturesPanel.gorm, InfoPanel.gorm); 
+        INTERFACES = (Mail.gorm, MailWindow.gorm, AccountPanel.gorm, ComposeWindow.gorm, MovePanel.gorm, SignaturePanel.gorm, RulesPanel.gorm, PicturesPanel.gorm, UnlockPanel.gorm, MasterPanel.gorm, InfoPanel.gorm); 
         OTHER_LINKED = (Mail_main.m); 
         OTHER_RESOURCES = (Sounds/Received.wav, Sounds/Sent.wav); 
         OTHER_SOURCES = (GNUmakefile.preamble, GNUmakefile.postamble, GNUmakefile, Engine/engine-qt.cpp, Engine/engine.c, MailInfo.plist); 
@@ -20,10 +20,12 @@
         InfoPanel.gorm = InfoPanel.gorm; 
         Mail.gorm = Mail.gorm; 
         MailWindow.gorm = MailWindow.gorm; 
+        MasterPanel.gorm = MasterPanel.gorm; 
         MovePanel.gorm = MovePanel.gorm; 
         PicturesPanel.gorm = PicturesPanel.gorm; 
         RulesPanel.gorm = RulesPanel.gorm; 
         SignaturePanel.gorm = SignaturePanel.gorm; 
+        UnlockPanel.gorm = UnlockPanel.gorm; 
     }; 
     PROJECTNAME = Mail; 
     PROJECTTYPE = Application; 

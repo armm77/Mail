@@ -6,9 +6,8 @@
 #import "MLSignaturePanel.h"
 #import "MLRulesPanel.h"
 #import "MLPictures.h"
-#include <fcntl.h>
-#include <unistd.h>
-#include <sys/stat.h>
+#import "MLMasterPanel.h"
+#include <sys/resource.h>
 
 @implementation MLApplication
 // AppKit makes the panel the key window before showing it, when a window cannot be it yet.
@@ -34,6 +33,7 @@
     NSImage *_icon;
     NSUInteger _unread;
     NSMutableDictionary *_sounds;
+    MLPasswords *_passwords;
 }
 
 static NSString *Place(void) {
@@ -41,22 +41,30 @@ static NSString *Place(void) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    // If it breaks, what it knew is not left in a file.
+    struct rlimit none = { 0, 0 };
+    setrlimit(RLIMIT_CORE, &none);
     _servers = [NSMutableArray array], _writing = [NSMutableArray array];
     [[NSUserDefaults standardUserDefaults] registerDefaults:@{ @"PlaySounds" : @YES }];
     [[NSFileManager defaultManager] createDirectoryAtPath:Place() withIntermediateDirectories:YES attributes:@{ NSFilePosixPermissions : @0700 } error:NULL];
     _window = [MLWindow new];
     _window.owner = self;
-    NSDictionary *passwords = [self _passwords];
+    _passwords = [[MLPasswords alloc] initWithFile:[Place() stringByAppendingPathComponent:@"Passwords"]];
     for (NSDictionary *saved in [[NSUserDefaults standardUserDefaults] arrayForKey:@"Accounts"]) {
         MLServer *server = [self _serverFor:[[MLAccount alloc] initWithDictionary:saved]];
-        server.password = passwords[[self _keyOf:server.account]];
+        server.password = [_passwords passwordFor:[self _keyOf:server.account]];
         if (server) [_servers addObject:server];
     }
-    [_window setServers:_servers];
     [_window show];
-    if ([_servers count]) [_window checkMail:nil];
-    else [self performSelector:@selector(addAccount:) withObject:nil afterDelay:0];
+    [self performSelector:@selector(_begin) withObject:nil afterDelay:0];
     _clock = [NSTimer scheduledTimerWithTimeInterval:300 target:self selector:@selector(_look:) userInfo:nil repeats:YES];
+}
+
+- (void)_begin {
+    BOOL open = ![_servers count] || [self windowUnlocks];
+    [_window setServers:_servers];
+    if (![_servers count]) [self addAccount:nil];
+    else if (open) [_window checkMail:nil];
 }
 
 - (void)applicationWillTerminate:(NSNotification *)notification { for (MLServer *s in _servers) [s stop]; }
@@ -93,25 +101,29 @@ static NSString *Place(void) {
 
 // MARK: - The passwords
 
-// In a file that only its owner can read, and only if the person said so.
-- (NSString *)_passwordFile { return [Place() stringByAppendingPathComponent:@"Passwords"]; }
-- (NSDictionary *)_passwords { return [NSDictionary dictionaryWithContentsOfFile:[self _passwordFile]] ?: @{}; }
-
+// Only if the person said so.
 - (void)_keep:(NSString *)password for:(MLAccount *)account {
-    NSMutableDictionary *all = [[self _passwords] mutableCopy];
-    if (password) all[[self _keyOf:account]] = password; else [all removeObjectForKey:[self _keyOf:account]];
-    NSData *data = [NSPropertyListSerialization dataFromPropertyList:all format:NSPropertyListXMLFormat_v1_0 errorDescription:NULL];
-    NSString *file = [self _passwordFile], *new = [file stringByAppendingString:@".new"];
-    // It is never, not even for a moment, readable by others.
-    unlink([new fileSystemRepresentation]);
-    int f = open([new fileSystemRepresentation], O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
-    BOOL good = f >= 0 && write(f, [data bytes], [data length]) == (ssize_t)[data length];
-    if (f >= 0) close(f);
-    if (!good || rename([new fileSystemRepresentation], [file fileSystemRepresentation]))
+    if (![_passwords keep:password for:[self _keyOf:account]] && password)
         NSRunAlertPanel(@"Mail", @"The password could not be kept. It will be asked for again next time.", @"OK", nil, nil);
 }
 
+- (BOOL)windowUnlocks {
+    if (!_passwords.isLocked) return YES;
+    if (![MLMasterPanel unlock:_passwords]) return NO;
+    // One that was removed meanwhile could not be taken out.
+    NSMutableArray *keys = [NSMutableArray array];
+    for (MLServer *s in _servers) [keys addObject:[self _keyOf:s.account]];
+    [_passwords keepOnly:keys];
+    for (MLServer *s in _servers) if (![s.password length]) s.password = [_passwords passwordFor:[self _keyOf:s.account]];
+    return YES;
+}
+
+- (void)editMaster:(id)sender { if ([self windowUnlocks]) [MLMasterPanel change:_passwords]; }
+
 - (BOOL)windowAsksPassword:(MLServer *)server saying:(NSString *)why {
+    // By itself it asks only once; then, when the person wants to do something.
+    if (_passwords.isLocked && ([why length] || ![self windowUnlocks])) return NO;
+    if (![why length] && [server.password length]) return YES;
     NSString *password = nil;
     BOOL keep = NO;
     if ([server.password length]) NSRunAlertPanel(server.account.name, @"%@", @"OK", nil, nil, why);
@@ -259,6 +271,7 @@ static NSString *Place(void) {
 // MARK: - The accounts
 
 - (void)addAccount:(id)sender {
+    if (![self windowUnlocks]) return;
     NSString *password = nil;
     BOOL keep = NO;
     MLAccount *account = [MLAccountPanel accountFrom:nil password:&password keep:&keep];
@@ -297,10 +310,10 @@ static NSString *Place(void) {
 }
 
 - (void)editAccount:(id)sender {
-    if (![_servers count]) return;
+    if (![_servers count] || ![self windowUnlocks]) return;
     MLServer *server = _window.server ?: _servers[0];
     NSString *password = nil;
-    BOOL keep = [[self _passwords] objectForKey:[self _keyOf:server.account]] != nil;
+    BOOL keep = [_passwords passwordFor:[self _keyOf:server.account]] != nil;
     if (![MLAccountPanel changeAccount:server.account password:&password keep:&keep]) return;
     // One that is not written stays as it was.
     if ([password length]) server.password = password;

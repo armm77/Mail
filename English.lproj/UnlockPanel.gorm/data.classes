@@ -1,0 +1,25 @@
+{
+    "## Comment" = "Do NOT change this file, Designer maintains it";
+    FirstResponder = {
+	Actions = (
+	);
+	Super = NSObject;
+    };
+    MLMasterPanel = {
+	Actions = (
+	    "ok:",
+	    "cancel:",
+	    "forget:",
+	    "removeMaster:"
+	);
+	Outlets = (
+	    window,
+	    masterField,
+	    newField,
+	    againField,
+	    noteText,
+	    removeButton
+	);
+	Super = NSObject;
+    };
+}

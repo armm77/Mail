@@ -649,6 +649,7 @@ static NSString *People(MLMessage *m, NSString *header) {
 - (void)findMail:(id)sender { [self show]; [window makeFirstResponder:searchField]; }
 
 - (void)checkMail:(id)sender {
+    if (![_owner windowUnlocks]) return;
     for (MLServer *s in _servers) {
         [s readMailboxes];
         [s readMailbox:@"INBOX"];

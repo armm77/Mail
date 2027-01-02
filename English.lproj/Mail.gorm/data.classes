@@ -49,6 +49,7 @@
 	    "editSignatures:",
 	    "editRules:",
 	    "editPictures:",
+	    "editMaster:",
 	    "showMail:",
 	    "toggleSounds:",
 	    "newMessage:",
