@@ -45,6 +45,8 @@ typedef enum { MLMarkRead, MLMarkFlagged, MLMarkAnswered, MLMarkDeleted } MLMark
 
 // Newest first. With words, those that have them in the names or in the subject.
 - (NSArray *)summariesIn:(MLMailbox *)box matching:(NSString *)words;
+// Those too, have them or not.
+- (NSArray *)summariesIn:(MLMailbox *)box matching:(NSString *)words or:(NSIndexSet *)uids;
 - (NSIndexSet *)uidsIn:(MLMailbox *)box;
 - (void)addSummaries:(NSArray *)summaries to:(MLMailbox *)box;
 // uid -> summary with the marks of now.

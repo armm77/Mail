@@ -44,6 +44,9 @@ static NSString *const Letters = @"MLMessagesPboardType";
     NSIndexSet *_chosen;
     // Those that come back, to choose them when they are seen.
     NSIndexSet *_coming;
+    // What was looked for in the server, and those that it found.
+    NSString *_sought;
+    NSIndexSet *_found;
     // The moves; and apart, what is written in the search, because AppKit forgets all of it on leaving a field.
     NSUndoManager *_moves, *_words;
     MLKeys *_keys;
@@ -149,6 +152,7 @@ static NSString *const Letters = @"MLMessagesPboardType";
 - (void)_open:(MLRow *)row {
     _server = row.server, _path = [row.box.path copy], _uid = 0, _chosen = _coming = nil;
     [searchField setStringValue:@""];
+    [self _forget];
     [self _showMessage:nil];
     [self _list];
     [messageTable scrollRowToVisible:0];
@@ -158,7 +162,7 @@ static NSString *const Letters = @"MLMessagesPboardType";
 
 - (void)_list {
     MLMailbox *box = _path ? [_server.store mailboxAtPath:_path] : nil;
-    _letters = box ? [_server.store summariesIn:box matching:[searchField stringValue]] : @[];
+    _letters = box ? [_server.store summariesIn:box matching:[self _wanted] or:_found] : @[];
     BOOL back = NO;
     if (_coming) for (MLSummary *m in _letters) if ([_coming containsIndex:m.uid]) { back = YES, _chosen = _coming, _coming = nil; break; }
     NSIndexSet *at = [_letters indexesOfObjectsPassingTest:^BOOL(MLSummary *m, NSUInteger i, BOOL *stop) { return [self->_chosen containsIndex:m.uid]; }];
@@ -650,10 +654,39 @@ static NSString *People(MLMessage *m, NSString *header) {
 - (void)previousMessage:(id)sender { [self _move:-1]; }
 - (void)nextMessage:(id)sender { [self _move:1]; }
 
-- (void)search:(id)sender { [self _list]; }
+- (NSString *)_wanted { return [[searchField stringValue] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]; }
+- (void)_forget {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_lookInside) object:nil];
+    _sought = nil, _found = nil;
+}
+
+// The names and the subjects are here; what the messages say, in the server.
+- (void)search:(id)sender {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_lookInside) object:nil];
+    [self _list];
+    [self _lookInside];
+}
+- (void)_lookInside {
+    NSString *words = [self _wanted], *path = _path;
+    MLServer *server = _server;
+    if (![words length] || [words isEqualToString:_sought] || !path || ![server.password length]) return;
+    _sought = words, _found = nil;
+    [server search:words in:path then:^(NSIndexSet *uids) {
+        // The person may be at something else already.
+        if (server != self->_server || ![path isEqualToString:self->_path] || ![words isEqualToString:self->_sought]) return;
+        // If it could not be, it can be asked for again.
+        if (!uids) { self->_sought = nil; return; }
+        self->_found = uids;
+        [self _list];
+    }];
+}
 - (void)controlTextDidChange:(NSNotification *)notification {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_list) object:nil];
     [self performSelector:@selector(_list) withObject:nil afterDelay:.25];
+    if ([[self _wanted] isEqualToString:_sought]) return;
+    [self _forget];
+    // When it stops writing. Of one or two letters there would be too many; with Return they are looked for too.
+    if ([[self _wanted] length] > 2) [self performSelector:@selector(_lookInside) withObject:nil afterDelay:1];
 }
 - (void)findMail:(id)sender { [self show]; [window makeFirstResponder:searchField]; }
 

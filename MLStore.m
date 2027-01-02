@@ -125,18 +125,24 @@ static NSString *Text(sqlite3_stmt *s, int i) { const char *t = (const char *)sq
 
 // MARK: - Messages
 
-- (NSArray *)summariesIn:(MLMailbox *)box matching:(NSString *)words {
+- (NSArray *)summariesIn:(MLMailbox *)box matching:(NSString *)words { return [self summariesIn:box matching:words or:nil]; }
+- (NSArray *)summariesIn:(MLMailbox *)box matching:(NSString *)words or:(NSIndexSet *)uids {
     NSMutableArray *values = [NSMutableArray arrayWithObject:@(box.number)];
     NSMutableString *where = [NSMutableString string];
     for (NSString *word in [words componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]) {
         if (![word length]) continue;
-        [where appendString:@" AND (sender || ' ' || receiver || ' ' || subject) LIKE ? ESCAPE '\\'"];
+        [where appendString:[where length] ? @" AND " : @""];
+        [where appendString:@"(sender || ' ' || receiver || ' ' || subject) LIKE ? ESCAPE '\\'"];
         NSString *safe = [word stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
         safe = [safe stringByReplacingOccurrencesOfString:@"%" withString:@"\\%"];
         safe = [safe stringByReplacingOccurrencesOfString:@"_" withString:@"\\_"];
         [values addObject:[NSString stringWithFormat:@"%%%@%%", safe]];
     }
-    return [self _summariesWhere:where with:values];
+    if (![where length]) return [self _summariesWhere:@"" with:values];
+    // They are numbers. Of a great many, the newest ones: an order has a limit.
+    NSMutableArray *those = [NSMutableArray array];
+    for (NSUInteger uid = uids ? [uids lastIndex] : NSNotFound; uid != NSNotFound && [those count] < 50000; uid = [uids indexLessThanIndex:uid]) [those addObject:[NSString stringWithFormat:@"%lu", (unsigned long)uid]];
+    return [self _summariesWhere:[NSString stringWithFormat:@" AND ((%@) OR uid IN (%@))", where, [those componentsJoinedByString:@","]] with:values];
 }
 
 - (NSArray *)summariesIn:(MLMailbox *)box after:(long long)uid { return [self _summariesWhere:@" AND uid>?" with:@[ @(box.number), @(uid) ]]; }

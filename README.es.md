@@ -22,7 +22,7 @@ el aspecto y las costumbres del Mail de NeXT y lo que necesita el correo de hoy.
 - El icono dice cuántos mensajes hay sin leer, y dos sonidos avisan de que llegó o se envió correo; se pueden apagar
 - Lo leído se queda en el equipo y se vuelve a ver sin conexión
 - Antes de abrir un enlace en el navegador, Mail dice a dónde va de verdad y pregunta
-- Buscar mensajes por nombres y asuntos; ver todas las cabeceras o el código de un mensaje
+- Buscar mensajes por nombres, asuntos y palabras de dentro; ver todas las cabeceras o el código de un mensaje
 
 ---
 
@@ -141,7 +141,8 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 ## Límites conocidos
 
 - Solo la bandeja de entrada se ve al momento; los demás buzones se miran al abrirlos, y *Check* mira el que está abierto.
-- La búsqueda mira los nombres y los asuntos, no las palabras de dentro de los mensajes.
+- La búsqueda mira en el buzón abierto. Las palabras de dentro de los mensajes las busca el servidor: hace falta conexión, y
+  cada uno lo hace a su manera. Gmail encuentra palabras enteras; otros, también trozos.
 - Solo escribe texto sin formato.
 - Las reglas solo actúan con Mail abierto; lo que llegó antes se ordena al abrirlo.
 - Las imágenes de un dominio se ven según la dirección que dice el mensaje. Si tu servidor la marca como falsa

@@ -82,6 +82,8 @@ NSString *MLCleanSignature(NSString *written) {
     // What takes it out of listening, and if it is.
     int _wake[2];
     BOOL _listening;
+    // How many times something was looked for.
+    NSUInteger _searches;
     // Only of the thread: how the inbox was when it was read, if the server cannot tell, and when it last went away.
     unsigned _exists, _next;
     BOOL _deaf;
@@ -710,6 +712,64 @@ static NSArray *Summaries(clist *result) {
     [self _changed:path];
     if ([left count]) [self _later:^{ [self _readSome:left of:path all:all]; } urgent:NO];
     else { [self _done:path]; [self _arrivedIn:path]; }
+}
+
+// MARK: - To look for something
+
+static struct mailimap_search_key *Or(struct mailimap_search_key *a, struct mailimap_search_key *b) { return mailimap_search_key_new_or(a, b); }
+
+- (NSIndexSet *)_search:(NSArray *)words in:(NSString *)path {
+    BOOL plain = YES;
+    for (NSString *w in words) plain = plain && [w canBeConvertedToEncoding:NSASCIIStringEncoding];
+    __block clist *result = NULL;
+    BOOL ok = [self _try:^{
+        // If it connected again it has none open.
+        if (![self->_open isEqualToString:path]) {
+            int code = mailimap_examine(self->_imap, [path UTF8String]);
+            if (code != MAILIMAP_NO_ERROR) return code;
+            self->_open = [path copy], self->_box = [self->_store mailboxAtPath:path];
+        }
+        struct mailimap_search_key *all = mailimap_search_key_new_multiple_empty();
+        for (NSString *w in words) {
+            const char *s = [w UTF8String];
+            mailimap_search_key_multiple_add(all, Or(mailimap_search_key_new_body(strdup(s)), Or(mailimap_search_key_new_subject(strdup(s)),
+                Or(mailimap_search_key_new_from(strdup(s)), Or(mailimap_search_key_new_to(strdup(s)), mailimap_search_key_new_cc(strdup(s)))))));
+        }
+        // Some look at all the messages one by one, and say nothing meanwhile.
+        mailstream_low *low = mailstream_get_low(self->_imap->imap_stream);
+        mailstream_low_set_timeout(low, 180);
+        BOOL whole = mailimap_has_extension(self->_imap, "LITERAL+") || mailimap_has_extension(self->_imap, "LITERAL-");
+        int code = plain ? mailimap_uid_search(self->_imap, NULL, all, &result)
+            : whole ? mailimap_uid_search_literalplus(self->_imap, "UTF-8", all, &result) : mailimap_uid_search(self->_imap, "UTF-8", all, &result);
+        mailstream_low_set_timeout(low, 60);
+        mailimap_search_key_free(all);
+        return code;
+    } saying:@"The server could not look inside the messages."];
+    if (!ok) return nil;
+    NSMutableIndexSet *uids = [NSMutableIndexSet indexSet];
+    for (clistiter *i = result ? clist_begin(result) : NULL; i; i = clist_next(i)) [uids addIndex:*(uint32_t *)clist_content(i)];
+    if (result) mailimap_search_result_free(result);
+    return uids;
+}
+
+- (void)search:(NSString *)written in:(NSString *)path then:(void (^)(NSIndexSet *))then {
+    NSMutableCharacterSet *edges = [[NSCharacterSet whitespaceAndNewlineCharacterSet] mutableCopy];
+    [edges formUnionWithCharacterSet:[NSCharacterSet controlCharacterSet]];
+    NSMutableArray *words = [NSMutableArray array];
+    for (NSString *w in [[written precomposedStringWithCanonicalMapping] componentsSeparatedByCharactersInSet:edges]) if ([w length] && [words count] < 10) [words addObject:w];
+    [_bell lock];
+    NSUInteger turn = ++_searches;
+    [_bell unlock];
+    if (![words count]) return;
+    [self _later:^{
+        [self->_bell lock];
+        BOOL old = turn != self->_searches;
+        [self->_bell unlock];
+        if (old) return;
+        [self _doing:@"Looking inside the messages"];
+        NSIndexSet *uids = [self _search:words in:path];
+        [self _say:^(id<MLServerDelegate> d) { then(uids); }];
+    } urgent:YES];
 }
 
 // MARK: - To know it at once

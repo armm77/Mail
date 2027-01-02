@@ -21,7 +21,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
 - The icon says how many messages are not read, and two sounds tell that mail arrived or was sent; they can be turned off
 - What was read stays in the computer, and is seen again without a connection
 - Before a link is opened in the browser, Mail says where it really goes and asks
-- Look for messages by names and subjects; see all the headers or the source of a message
+- Look for messages by names, subjects and the words inside them; see all the headers or the source of a message
 
 ---
 
@@ -140,7 +140,8 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 ## Known limits
 
 - Only the inbox is seen at once; the other mailboxes are looked at when you open them, and *Check* looks at the one that is open.
-- The search looks at the names and the subjects, not at the words inside the messages.
+- The search looks in the mailbox that is open. The words inside the messages are looked for by the server, so that needs a
+  connection, and each server has its way: Gmail finds whole words, others also pieces of them.
 - It writes plain text only.
 - The rules work only while Mail is open; what arrived before is put in order when it opens.
 - The pictures of a domain are shown by the address that the message says. If your server marks it as false
