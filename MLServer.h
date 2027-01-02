@@ -68,6 +68,8 @@ extern NSString *const MLErrorPrint;
 
 - (void)readMailboxes;
 - (void)readMailbox:(NSString *)path;
+// What each message answers, of those that were kept before without it.
+- (void)readReferencesOf:(NSString *)path;
 // It goes before anything else that is waiting. nil if it could not be.
 - (void)readMessage:(unsigned)uid of:(NSString *)path then:(void (^)(NSData *raw))then;
 // What the rules need to know of them: number -> MLLetter. nil if it could not be.

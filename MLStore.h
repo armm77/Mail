@@ -21,6 +21,8 @@
 @interface MLSummary : NSObject
 @property unsigned uid;
 @property (copy) NSString *from, *to, *subject, *identifier;
+// Those that it says that it answers, apart; nil if they were not asked for.
+@property (copy) NSString *references;
 @property NSTimeInterval date;
 @property unsigned size;
 @property BOOL isRead, isFlagged, isAnswered, isDeleted, hasParts;
@@ -51,6 +53,9 @@ typedef enum { MLMarkRead, MLMarkFlagged, MLMarkAnswered, MLMarkDeleted } MLMark
 - (void)addSummaries:(NSArray *)summaries to:(MLMailbox *)box;
 // uid -> summary with the marks of now.
 - (void)setMarks:(NSArray *)summaries in:(MLMailbox *)box;
+// Those of before did not keep what they answer.
+- (NSIndexSet *)uidsWithoutReferencesIn:(MLMailbox *)box;
+- (void)setReferences:(NSArray *)summaries in:(MLMailbox *)box;
 - (void)removeUids:(NSIndexSet *)uids from:(MLMailbox *)box;
 // It says which of them were not already like that.
 - (NSIndexSet *)setMark:(MLMark)mark to:(BOOL)on of:(NSIndexSet *)uids in:(MLMailbox *)box;

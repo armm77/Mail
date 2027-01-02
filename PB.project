@@ -1,9 +1,9 @@
 {
     APPCLASS = MLApplication; 
     FILESTABLE = {
-        CLASSES = (MLText.m, MLMessage.m, MLStore.m, MLSecure.m, MLServer.m, MLDraft.m, MLSender.m, MLPage.m, MLWindow.m, MLCompose.m, MLAccountPanel.m, MLMovePanel.m, MLTable.m, MLSignaturePanel.m, MLRule.m, MLRulesPanel.m, MLPictures.m, MLPasswords.m, MLAddressBook.m, MLCompleter.m, MLMasterPanel.m, MLController.m); 
+        CLASSES = (MLText.m, MLMessage.m, MLStore.m, MLSecure.m, MLServer.m, MLDraft.m, MLSender.m, MLPage.m, MLWindow.m, MLCompose.m, MLAccountPanel.m, MLMovePanel.m, MLTable.m, MLSignaturePanel.m, MLConversation.m, MLRule.m, MLRulesPanel.m, MLPictures.m, MLPasswords.m, MLAddressBook.m, MLCompleter.m, MLMasterPanel.m, MLController.m); 
         FRAMEWORKS = (AppKit.framework, Foundation.framework); 
-        H_FILES = (MLText.h, MLMessage.h, MLStore.h, MLSecure.h, MLServer.h, MLDraft.h, MLSender.h, MLPage.h, MLWindow.h, MLCompose.h, MLAccountPanel.h, MLMovePanel.h, MLTable.h, MLSignaturePanel.h, MLRule.h, MLRulesPanel.h, MLPictures.h, MLPasswords.h, MLAddressBook.h, MLCompleter.h, MLMasterPanel.h, MLController.h); 
+        H_FILES = (MLText.h, MLMessage.h, MLStore.h, MLSecure.h, MLServer.h, MLDraft.h, MLSender.h, MLPage.h, MLWindow.h, MLCompose.h, MLAccountPanel.h, MLMovePanel.h, MLTable.h, MLSignaturePanel.h, MLConversation.h, MLRule.h, MLRulesPanel.h, MLPictures.h, MLPasswords.h, MLAddressBook.h, MLCompleter.h, MLMasterPanel.h, MLController.h); 
         IMAGES = (Images/Mail.tiff, Images/CheckMail.tiff, Images/PreviousMessage.tiff, Images/NextMessage.tiff, Images/WriteMessage.tiff, Images/Reply.tiff, Images/ReplyAll.tiff, Images/Forward.tiff, Images/Send.tiff, Images/Attach.tiff, Images/DeleteMessage.tiff, Images/MoveMessage.tiff, Images/Junk.tiff, Images/NotJunk.tiff); 
         INTERFACES = (Mail.gorm, MailWindow.gorm, AccountPanel.gorm, ComposeWindow.gorm, MovePanel.gorm, SignaturePanel.gorm, RulesPanel.gorm, PicturesPanel.gorm, UnlockPanel.gorm, AddressPanel.gorm, MasterPanel.gorm, InfoPanel.gorm); 
         OTHER_LINKED = (Mail_main.m); 

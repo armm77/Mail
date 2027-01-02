@@ -3,6 +3,7 @@
     FirstResponder = {
 	Actions = (
 	    "checkMail:",
+	    "toggleConversations:",
 	    "emptyTrash:",
 	    "reply:",
 	    "replyToAll:",

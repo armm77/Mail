@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #import "MLServer.h"
 #import "MLText.h"
+#import "MLConversation.h"
 #import "MLSecure.h"
 #include <time.h>
 #include <unistd.h>
@@ -547,7 +548,7 @@ static void Note(MLMove *move, unsigned validity, struct mailimap_set *before, s
             if (exists) {
                 clist *result = NULL;
                 struct mailimap_set *set = mailimap_set_new_interval(1, 0);
-                struct mailimap_fetch_type *type = Wanted(NO);
+                struct mailimap_fetch_type *type = Wanted(Marks);
                 int code = mailimap_fetch(self->_imap, set, type, &result);
                 mailimap_set_free(set), mailimap_fetch_type_free(type);
                 if (code != MAILIMAP_NO_ERROR) { uids = nil; [self _fail:MLErrorNetwork because:[NSString stringWithFormat:@"%@ could not be read.", MLMailboxName(path)] more:nil]; }
@@ -588,16 +589,19 @@ static void Note(MLMove *move, unsigned validity, struct mailimap_set *before, s
 }
 
 // Its marks, its size and some lines of its headers.
-static struct mailimap_fetch_type *Wanted(BOOL headers) {
+typedef enum { Marks, Headers, Answers } Want;
+static struct mailimap_fetch_type *Wanted(Want want) {
     struct mailimap_fetch_type *type = mailimap_fetch_type_new_fetch_att_list_empty();
     mailimap_fetch_type_new_fetch_att_list_add(type, mailimap_fetch_att_new_uid());
     mailimap_fetch_type_new_fetch_att_list_add(type, mailimap_fetch_att_new_flags());
-    if (!headers) return type;
-    mailimap_fetch_type_new_fetch_att_list_add(type, mailimap_fetch_att_new_rfc822_size());
-    mailimap_fetch_type_new_fetch_att_list_add(type, mailimap_fetch_att_new_internaldate());
+    if (want == Marks) return type;
+    if (want == Headers) {
+        mailimap_fetch_type_new_fetch_att_list_add(type, mailimap_fetch_att_new_rfc822_size());
+        mailimap_fetch_type_new_fetch_att_list_add(type, mailimap_fetch_att_new_internaldate());
+    }
     clist *names = clist_new();
-    static const char *const those[] = { "From", "To", "Subject", "Date", "Message-ID", "Content-Type" };
-    for (int i = 0; i < 6; i++) clist_append(names, strdup(those[i]));
+    static const char *const those[] = { "References", "In-Reply-To", "From", "To", "Subject", "Date", "Message-ID", "Content-Type" };
+    for (int i = 0; i < (want == Headers ? 8 : 2); i++) clist_append(names, strdup(those[i]));
     struct mailimap_section *section = mailimap_section_new_header_fields(mailimap_header_list_new(names));
     mailimap_fetch_type_new_fetch_att_list_add(type, mailimap_fetch_att_new_body_peek_section(section));
     return type;
@@ -637,6 +641,8 @@ static NSArray *Summaries(clist *result) {
         }
         if (!m.uid) continue;
         if (headers) {
+            NSString *(^text)(NSString *) = ^(NSString *name) { return headers[name] ? MLDecodedHeader(headers[name]) : @""; };
+            m.references = MLReferences(text(@"references"), text(@"in-reply-to"));
             m.from = MLShortAddress(headers[@"from"]), m.to = MLShortAddress(headers[@"to"]);
             m.subject = headers[@"subject"] ? MLDecodedHeader(headers[@"subject"]) : @"";
             m.identifier = headers[@"message-id"] ? MLDecodedHeader(headers[@"message-id"]) : @"";
@@ -674,7 +680,7 @@ static NSArray *Summaries(clist *result) {
     NSMutableIndexSet *now = [NSMutableIndexSet indexSet];
     if (exists) {
         struct mailimap_set *set = mailimap_set_new_interval(1, 0);
-        struct mailimap_fetch_type *type = Wanted(NO);
+        struct mailimap_fetch_type *type = Wanted(Marks);
         int code = mailimap_fetch(_imap, set, type, &result);
         mailimap_set_free(set), mailimap_fetch_type_free(type);
         if (code != MAILIMAP_NO_ERROR) { [self _done:path]; [self _fail:MLErrorNetwork because:[NSString stringWithFormat:@"%@ could not be read.", name] more:nil]; return; }
@@ -702,7 +708,7 @@ static NSArray *Summaries(clist *result) {
     NSMutableIndexSet *some = [NSMutableIndexSet indexSet];
     for (int i = 0; i < 200 && [left count]; i++) { NSUInteger uid = [left lastIndex]; [some addIndex:uid], [left removeIndex:uid]; }
     [some enumerateRangesUsingBlock:^(NSRange r, BOOL *stop) { mailimap_set_add_interval(set, r.location, NSMaxRange(r) - 1); }];
-    struct mailimap_fetch_type *type = Wanted(YES);
+    struct mailimap_fetch_type *type = Wanted(Headers);
     clist *result = NULL;
     int code = mailimap_uid_fetch(_imap, set, type, &result);
     mailimap_set_free(set), mailimap_fetch_type_free(type);
@@ -712,6 +718,41 @@ static NSArray *Summaries(clist *result) {
     [self _changed:path];
     if ([left count]) [self _later:^{ [self _readSome:left of:path all:all]; } urgent:NO];
     else { [self _done:path]; [self _arrivedIn:path]; }
+}
+
+- (void)readReferencesOf:(NSString *)path {
+    NSString *name = [@"answers " stringByAppendingString:path];
+    [_bell lock];
+    BOOL waits = [_pending containsObject:name];
+    if (!waits) [_pending addObject:name];
+    [_bell unlock];
+    if (!waits) [self _later:^{
+        MLMailbox *box = [self->_store mailboxAtPath:path];
+        NSMutableIndexSet *left = box ? [[self->_store uidsWithoutReferencesIn:box] mutableCopy] : nil;
+        [self _readReferences:left of:path all:[left count]];
+    } urgent:NO];
+}
+
+- (void)_readReferences:(NSMutableIndexSet *)left of:(NSString *)path all:(NSUInteger)all {
+    NSString *name = [@"answers " stringByAppendingString:path];
+    if (![left count] || ![self _open:path again:NO]) { [self _done:name]; return; }
+    [self _doing:[NSString stringWithFormat:@"Conversations of %@: %lu of %lu", MLMailboxName(path), (unsigned long)(all - [left count]), (unsigned long)all]];
+    struct mailimap_set *set = mailimap_set_new_empty();
+    NSMutableIndexSet *some = [NSMutableIndexSet indexSet];
+    for (int i = 0; i < 500 && [left count]; i++) { NSUInteger uid = [left lastIndex]; [some addIndex:uid], [left removeIndex:uid]; }
+    [some enumerateRangesUsingBlock:^(NSRange r, BOOL *stop) { mailimap_set_add_interval(set, r.location, NSMaxRange(r) - 1); }];
+    struct mailimap_fetch_type *type = Wanted(Answers);
+    clist *result = NULL;
+    int code = mailimap_uid_fetch(_imap, set, type, &result);
+    mailimap_set_free(set), mailimap_fetch_type_free(type);
+    if (code != MAILIMAP_NO_ERROR) { [self _done:name]; [self _fail:MLErrorNetwork because:[NSString stringWithFormat:@"%@ could not be read.", MLMailboxName(path)] more:nil]; return; }
+    NSMutableArray *known = [NSMutableArray array];
+    for (MLSummary *m in Summaries(result)) if (m.references) [known addObject:m];
+    mailimap_fetch_list_free(result);
+    [_store setReferences:known in:_box];
+    [self _changed:path];
+    if ([left count]) [self _later:^{ [self _readReferences:left of:path all:all]; } urgent:NO];
+    else [self _done:name];
 }
 
 // MARK: - To look for something

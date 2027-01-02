@@ -30,6 +30,7 @@ Mail_OBJC_FILES = \
 	MLMovePanel.m \
 	MLTable.m \
 	MLSignaturePanel.m \
+	MLConversation.m \
 	MLRule.m \
 	MLRulesPanel.m \
 	MLPictures.m \
@@ -55,6 +56,7 @@ Mail_HEADER_FILES = \
 	MLMovePanel.h \
 	MLTable.h \
 	MLSignaturePanel.h \
+	MLConversation.h \
 	MLRule.h \
 	MLRulesPanel.h \
 	MLPictures.h \

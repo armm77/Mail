@@ -23,6 +23,7 @@ look and the habits of the Mail of NeXT and what the mail of today needs.
 - What was read stays in the computer, and is seen again without a connection
 - Before a link is opened in the browser, Mail says where it really goes and asks
 - Look for messages by names, subjects and the words inside them; see all the headers or the source of a message
+- Group the messages that answer one another (Mailbox, Group Conversations)
 
 ---
 
@@ -143,6 +144,8 @@ sudo sh -c '. /Developer/Makefiles/GNUstep.sh && gmake uninstall'
 - Only the inbox is seen at once; the other mailboxes are looked at when you open them, and *Check* looks at the one that is open.
 - The search looks in the mailbox that is open. The words inside the messages are looked for by the server, so that needs a
   connection, and each server has its way: Gmail finds whole words, others also pieces of them.
+- A conversation has the messages of the mailbox that is open: your own answers are in Sent, and are not seen with the others.
+  What is done to one that is closed is done to all its messages.
 - It writes plain text only.
 - The rules work only while Mail is open; what arrived before is put in order when it opens.
 - The pictures of a domain are shown by the address that the message says. If your server marks it as false

@@ -6,6 +6,7 @@
 #import "MLMovePanel.h"
 #import "MLText.h"
 #import "MLAddressBook.h"
+#import "MLConversation.h"
 
 // A line of the list of the left: an account, or a mailbox of it.
 @interface MLRow : NSObject
@@ -34,9 +35,16 @@
 
 // Those that are dragged from the list to a mailbox.
 static NSString *const Letters = @"MLMessagesPboardType";
+static NSString *const Groups = @"GroupConversations";
 
 @implementation MLWindow {
-    NSArray *_servers, *_rows, *_letters;
+    // All the messages, and the lines of the list: without conversations they are the same.
+    NSArray *_servers, *_rows, *_all, *_letters;
+    // For each line, the conversation that it begins, or NSNull; and the lines that are inside of one.
+    NSArray *_talks;
+    NSIndexSet *_inside;
+    // The messages of the conversations that are open.
+    NSMutableIndexSet *_unfolded;
     MLServer *_server;
     NSString *_path;
     // The one that is read, and all those that are chosen.
@@ -71,6 +79,11 @@ static NSString *const Letters = @"MLMessagesPboardType";
         [window setFrameAutosaveName:@"Mail"];
         [boxTable setAction:NULL];
         [messageTable setAllowsMultipleSelection:YES];
+        NSTableColumn *names = [messageTable tableColumnWithIdentifier:@"from"];
+        MLNameCell *cell = [[MLNameCell alloc] initTextCell:@""];
+        [cell setFont:[[names dataCell] font]];
+        [names setDataCell:cell];
+        _unfolded = [NSMutableIndexSet indexSet];
         [boxTable registerForDraggedTypes:@[ Letters ]];
         [messageTable setDraggingSourceOperationMask:NSDragOperationMove forLocal:YES];
         [messageTable setDraggingSourceOperationMask:NSDragOperationNone forLocal:NO];
@@ -113,7 +126,7 @@ static NSString *const Letters = @"MLMessagesPboardType";
 - (void)setServers:(NSArray *)servers {
     _servers = [servers copy];
     for (MLServer *s in servers) s.delegate = self;
-    if (_server && ![servers containsObject:_server]) { _server = nil, _path = nil, _letters = nil, _uid = 0, _chosen = _coming = nil; [self _showMessage:nil]; [messageTable reloadData]; }
+    if (_server && ![servers containsObject:_server]) { _server = nil, _path = nil, _all = _letters = _talks = nil, _uid = 0, _chosen = _coming = nil; [self _showMessage:nil]; [messageTable reloadData]; }
     // Those of an account that is not there any more cannot come back.
     [_moves removeAllActions];
     [_missing removeAllObjects];
@@ -153,28 +166,118 @@ static NSString *const Letters = @"MLMessagesPboardType";
     _server = row.server, _path = [row.box.path copy], _uid = 0, _chosen = _coming = nil;
     [searchField setStringValue:@""];
     [self _forget];
+    [_unfolded removeAllIndexes];
     [self _showMessage:nil];
     [self _list];
     [messageTable scrollRowToVisible:0];
     [window setTitle:[NSString stringWithFormat:@"%@ — %@", [MLTitleOfMailbox(row.box) stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]], row.server.account.name]];
     [_server readMailbox:_path];
+    [self _askAnswers];
 }
 
 - (void)_list {
     MLMailbox *box = _path ? [_server.store mailboxAtPath:_path] : nil;
-    _letters = box ? [_server.store summariesIn:box matching:[self _wanted] or:_found] : @[];
+    _all = box ? [_server.store summariesIn:box matching:[self _wanted] or:_found] : @[];
+    [self _arrangeLines];
     BOOL back = NO;
-    if (_coming) for (MLSummary *m in _letters) if ([_coming containsIndex:m.uid]) { back = YES, _chosen = _coming, _coming = nil; break; }
-    NSIndexSet *at = [_letters indexesOfObjectsPassingTest:^BOOL(MLSummary *m, NSUInteger i, BOOL *stop) { return [self->_chosen containsIndex:m.uid]; }];
+    if (_coming) for (MLSummary *m in _all) if ([_coming containsIndex:m.uid]) { back = YES, _chosen = _coming, _coming = nil; break; }
+    NSIndexSet *at = [_letters indexesOfObjectsPassingTest:^BOOL(MLSummary *m, NSUInteger i, BOOL *stop) {
+        for (MLSummary *one in [self _under:i]) if ([self->_chosen containsIndex:one.uid]) return YES;
+        return NO;
+    }];
     _filling = YES;
     [messageTable reloadData];
     if ([at count]) [messageTable selectRowIndexes:at byExtendingSelection:NO];
     else [messageTable deselectAll:nil];
     _filling = NO;
-    _chosen = [self _uidsAt:at];
+    // What arrived meanwhile to a closed conversation was not chosen by anybody.
+    NSMutableIndexSet *kept = [NSMutableIndexSet indexSet];
+    [[self _uidsAt:at] enumerateIndexesUsingBlock:^(NSUInteger uid, BOOL *stop) { if ([self->_chosen containsIndex:uid]) [kept addIndex:uid]; }];
+    _chosen = kept;
     [self _status];
     [self _showJunk];
     if (back) { [messageTable scrollRowToVisible:[at firstIndex]]; [self _read]; }
+}
+
+// MARK: - Conversations
+
+- (BOOL)_grouped { return [[NSUserDefaults standardUserDefaults] boolForKey:Groups]; }
+
+- (BOOL)_isOpen:(NSArray *)talk { for (MLSummary *m in talk) if ([_unfolded containsIndex:m.uid]) return YES; return NO; }
+
+- (void)_arrangeLines {
+    _letters = _all, _talks = nil, _inside = nil;
+    if (![self _grouped]) return;
+    NSMutableArray *lines = [NSMutableArray array], *talks = [NSMutableArray array];
+    NSMutableIndexSet *inside = [NSMutableIndexSet indexSet];
+    for (NSArray *talk in MLConversations(_all)) {
+        [lines addObject:talk[0]], [talks addObject:[talk count] > 1 ? talk : [NSNull null]];
+        if ([talk count] < 2 || ![self _isOpen:talk]) continue;
+        for (NSUInteger i = 1; i < [talk count]; i++) [inside addIndex:[lines count]], [lines addObject:talk[i]], [talks addObject:[NSNull null]];
+    }
+    _letters = lines, _talks = talks, _inside = inside;
+}
+
+// The conversation that begins at that line, or nil.
+- (NSArray *)_talkAt:(NSUInteger)i { id talk = i < [_talks count] ? _talks[i] : nil; return talk == [NSNull null] ? nil : talk; }
+// The messages that the line stands for: all of them if it is a closed conversation.
+- (NSArray *)_under:(NSUInteger)i {
+    NSArray *talk = [self _talkAt:i];
+    return talk && ![self _isOpen:talk] ? talk : @[ _letters[i] ];
+}
+
+- (void)_askAnswers {
+    if (!_path || ![self _grouped] || ![_server.password length]) return;
+    MLMailbox *box = [_server.store mailboxAtPath:_path];
+    if (box && [[_server.store uidsWithoutReferencesIn:box] count]) [_server readReferencesOf:_path];
+}
+
+- (void)toggleConversations:(id)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:![self _grouped] forKey:Groups];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    [_unfolded removeAllIndexes];
+    // Only the one that is read: the others of its conversation were not seen.
+    _chosen = _uid ? [NSIndexSet indexSetWithIndex:_uid] : nil, _coming = nil;
+    [self _list];
+    [self _chooseWhole];
+    [self _askAnswers];
+}
+
+// The lines that are chosen count for all that they stand for.
+- (void)_chooseWhole {
+    _chosen = [self _uidsAt:[messageTable selectedRowIndexes]];
+    [self _status];
+    if ([messageTable selectedRow] >= 0) [messageTable scrollRowToVisible:[messageTable selectedRow]];
+    [self _read];
+}
+
+- (BOOL)table:(NSTableView *)table turnsRow:(NSInteger)row open:(BOOL)open at:(NSPoint)p {
+    if (table != messageTable) return NO;
+    // From one of inside, the conversation is closed too.
+    if (p.x < 0 && !open) while ([_inside containsIndex:row]) row--;
+    NSArray *talk = [self _talkAt:row];
+    if (!talk) return NO;
+    BOOL was = [self _isOpen:talk];
+    if (p.x >= 0) {
+        NSRect r = [table frameOfCellAtColumn:[table columnWithIdentifier:@"from"] row:row];
+        if (p.x < NSMinX(r) || p.x > NSMinX(r) + MLFoldWidth + 3) return NO;
+        open = !was;
+    }
+    if (open == was) return NO;
+    NSMutableIndexSet *uids = [NSMutableIndexSet indexSet], *chosen = [NSMutableIndexSet indexSet];
+    for (MLSummary *m in talk) [uids addIndex:m.uid];
+    if (_chosen) [chosen addIndexes:_chosen];
+    BOOL touched = NO;
+    for (MLSummary *m in talk) touched = touched || [chosen containsIndex:m.uid];
+    if (open) {
+        [_unfolded addIndexes:uids];
+        // Of all of them, the one that is read stays.
+        if (touched) [chosen removeIndexes:uids], [chosen addIndex:[uids containsIndex:_uid] ? _uid : ((MLSummary *)talk[0]).uid];
+    } else [_unfolded removeIndexes:uids];
+    _chosen = chosen, _coming = nil;
+    [self _list];
+    [self _chooseWhole];
+    return YES;
 }
 
 - (void)_status {
@@ -182,8 +285,8 @@ static NSString *const Letters = @"MLMessagesPboardType";
     for (MLServer *s in _servers) if (_doing[s.account.name]) { [statusText setStringValue:_doing[s.account.name]]; return; }
     for (MLServer *s in _servers) if (_failed[s.account.name]) { [statusText setStringValue:_failed[s.account.name]]; return; }
     for (MLServer *s in _servers) if (_missing[s.account.name]) { [statusText setStringValue:[NSString stringWithFormat:@"A rule moves messages to %@, that is not there.", _missing[s.account.name]]]; return; }
-    if ([_chosen count] > 1) { [statusText setStringValue:[NSString stringWithFormat:@"%lu of %lu messages chosen", (unsigned long)[_chosen count], (unsigned long)[_letters count]]]; return; }
-    [statusText setStringValue:_path ? [NSString stringWithFormat:[_letters count] == 1 ? @"%lu message" : @"%lu messages", (unsigned long)[_letters count]] : @""];
+    if ([_chosen count] > 1) { [statusText setStringValue:[NSString stringWithFormat:@"%lu of %lu messages chosen", (unsigned long)[_chosen count], (unsigned long)[_all count]]]; return; }
+    [statusText setStringValue:_path ? [NSString stringWithFormat:[_all count] == 1 ? @"%lu message" : @"%lu messages", (unsigned long)[_all count]] : @""];
 }
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)table { return [table == boxTable ? _rows : _letters count]; }
@@ -196,7 +299,11 @@ static NSString *const Letters = @"MLMessagesPboardType";
         return row.box.unread && ![@[ @"all", @"trash", @"junk", @"sent" ] containsObject:row.box.use ?: @""] ? [NSString stringWithFormat:@"%lu", (unsigned long)row.box.unread] : @"";
     }
     MLSummary *m = _letters[i];
-    if ([what isEqualToString:@"mark"]) return [NSString stringWithFormat:@"%@%@%@%@", m.isRead ? @"" : @"•", m.isFlagged ? @"!" : @"", m.isAnswered ? @"«" : @"", m.hasParts ? @"+" : @""];
+    if ([what isEqualToString:@"mark"]) {
+        BOOL new = NO, flagged = NO, parts = NO;
+        for (MLSummary *one in [self _under:i]) new = new || !one.isRead, flagged = flagged || one.isFlagged, parts = parts || one.hasParts;
+        return [NSString stringWithFormat:@"%@%@%@%@", new ? @"•" : @"", flagged ? @"!" : @"", m.isAnswered ? @"«" : @"", parts ? @"+" : @""];
+    }
     if ([what isEqualToString:@"from"]) {
         MLMailbox *box = nil;
         for (MLRow *row in _rows) if (row.server == _server && [row.box.path isEqualToString:_path]) box = row.box;
@@ -218,7 +325,16 @@ static NSString *const Letters = @"MLMessagesPboardType";
 }
 
 - (void)tableView:(NSTableView *)table willDisplayCell:(id)cell forTableColumn:(NSTableColumn *)column row:(NSInteger)i {
-    BOOL strong = table == boxTable ? !((MLRow *)_rows[i]).box || ((MLRow *)_rows[i]).box.unread : !((MLSummary *)_letters[i]).isRead;
+    BOOL strong = NO;
+    if (table == boxTable) strong = !((MLRow *)_rows[i]).box || ((MLRow *)_rows[i]).box.unread;
+    else for (MLSummary *m in [self _under:i]) strong = strong || !m.isRead;
+    if ([cell isKindOfClass:[MLNameCell class]]) {
+        NSArray *talk = [self _talkAt:i];
+        MLNameCell *name = cell;
+        name.fold = !talk ? MLFoldNone : [self _isOpen:talk] ? MLFoldOpen : MLFoldClosed;
+        name.count = [talk count];
+        name.indent = !_talks ? 0 : [_inside containsIndex:i] ? 2 * MLFoldWidth : MLFoldWidth;
+    }
     [cell setFont:strong ? [NSFont boldSystemFontOfSize:12] : [NSFont systemFontOfSize:12]];
     if ([cell respondsToSelector:@selector(setLineBreakMode:)]) [cell setLineBreakMode:NSLineBreakByTruncatingTail];
 }
@@ -239,16 +355,19 @@ static NSString *const Letters = @"MLMessagesPboardType";
 
 - (NSIndexSet *)_uidsAt:(NSIndexSet *)rows {
     NSMutableIndexSet *uids = [NSMutableIndexSet indexSet];
-    [rows enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) { if (i < [self->_letters count]) [uids addIndex:((MLSummary *)self->_letters[i]).uid]; }];
+    [rows enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) { if (i < [self->_letters count]) for (MLSummary *m in [self _under:i]) [uids addIndex:m.uid]; }];
     return uids;
 }
 
 // Of the list, those that are chosen.
-- (NSArray *)_these { return [_letters objectsAtIndexes:[_letters indexesOfObjectsPassingTest:^BOOL(MLSummary *m, NSUInteger i, BOOL *stop) { return [self->_chosen containsIndex:m.uid]; }]]; }
+- (NSArray *)_these { return [_all objectsAtIndexes:[_all indexesOfObjectsPassingTest:^BOOL(MLSummary *m, NSUInteger i, BOOL *stop) { return [self->_chosen containsIndex:m.uid]; }]]; }
 
-// With many chosen, none is read.
+// With many lines chosen, none is read; of a closed conversation, the newest.
 - (void)_read {
-    MLSummary *m = [_chosen count] == 1 ? [[self _these] firstObject] : nil;
+    MLSummary *m = nil;
+    NSIndexSet *at = [messageTable selectedRowIndexes];
+    if ([at count] == 1 && [at firstIndex] < [_letters count])
+        for (MLSummary *one in [self _under:[at firstIndex]]) if ([_chosen containsIndex:one.uid]) { m = one; break; }
     if (m && m.uid == _uid && _message) return;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_seen) object:nil];
     if (!m) { _uid = 0; [self _showMessage:nil]; return; }
@@ -287,15 +406,19 @@ static NSString *const Letters = @"MLMessagesPboardType";
 // They go, and the one that was below them is read; or the one above, if they were the last.
 - (void)_take:(NSIndexSet *)uids with:(void (^)(void))work {
     _coming = nil;
-    NSUInteger next = 0, after = 0;
+    NSIndexSet *next = nil, *after = nil;
     BOOL passed = NO;
-    for (MLSummary *m in _letters) {
-        if ([uids containsIndex:m.uid]) { passed = YES, after = 0; continue; }
-        if (!passed) next = m.uid; else if (!after) after = m.uid;
+    for (NSUInteger i = 0; i < [_letters count]; i++) {
+        NSMutableIndexSet *stay = [[self _uidsAt:[NSIndexSet indexSetWithIndex:i]] mutableCopy];
+        NSUInteger had = [stay count];
+        [stay removeIndexes:uids];
+        if ([stay count] < had) passed = YES, after = nil;
+        if (![stay count]) continue;
+        if (!passed) next = stay; else if (!after) after = stay;
     }
     if (after) next = after;
     work();
-    _chosen = next ? [NSIndexSet indexSetWithIndex:next] : nil;
+    _chosen = next;
     [self _fill], [self _list];
     if ([messageTable selectedRow] >= 0) [messageTable scrollRowToVisible:[messageTable selectedRow]];
     [self _read];
@@ -724,6 +847,7 @@ static NSString *People(MLMessage *m, NSString *header) {
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     SEL a = [item action];
+    if (sel_isEqual(a, @selector(toggleConversations:))) { [item setState:[self _grouped]]; return YES; }
     if (sel_isEqual(a, @selector(toggleHeaders:))) [item setState:_headers];
     if (sel_isEqual(a, @selector(toggleSource:))) [item setState:_source];
     if (sel_isEqual(a, @selector(togglePlain:))) { [item setState:_plain]; return _page && [_message.html length]; }

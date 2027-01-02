@@ -30,7 +30,8 @@
 	    "markRead:",
 	    "markUnread:",
 	    "toggleFlag:",
-	    "applyRules:"
+	    "applyRules:",
+	    "toggleConversations:"
 	);
 	Outlets = (
 	    window,

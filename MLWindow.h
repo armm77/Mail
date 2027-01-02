@@ -61,6 +61,8 @@
 - (IBAction)savePart:(id)sender;
 - (IBAction)search:(id)sender;
 - (IBAction)findMail:(id)sender;
+// Those that answer one another, together or each one where it goes.
+- (IBAction)toggleConversations:(id)sender;
 - (IBAction)toggleHeaders:(id)sender;
 - (IBAction)toggleSource:(id)sender;
 - (IBAction)togglePlain:(id)sender;

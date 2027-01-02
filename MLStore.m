@@ -36,6 +36,9 @@
         __block BOOL rules = NO;
         [self _run:@"SELECT 1 FROM pragma_table_info('box') WHERE name='ruled'" with:nil row:^(sqlite3_stmt *s) { rules = YES; }];
         if (!rules) [self _do:@"ALTER TABLE box ADD COLUMN ruled INTEGER DEFAULT -1"];
+        __block BOOL answers = NO;
+        [self _run:@"SELECT 1 FROM pragma_table_info('message') WHERE name='answers'" with:nil row:^(sqlite3_stmt *s) { answers = YES; }];
+        if (!answers) [self _do:@"ALTER TABLE message ADD COLUMN answers TEXT"];
         [self _do:@"CREATE TABLE IF NOT EXISTS brought (key TEXT)"];
         [self _do:@"CREATE INDEX IF NOT EXISTS bydate ON message (box, date DESC, uid DESC)"];
     }
@@ -149,7 +152,7 @@ static NSString *Text(sqlite3_stmt *s, int i) { const char *t = (const char *)sq
 
 - (NSArray *)_summariesWhere:(NSString *)where with:(NSArray *)values {
     NSMutableArray *all = [NSMutableArray array];
-    [self _run:[NSString stringWithFormat:@"SELECT uid, sender, receiver, subject, identifier, date, size, isread, flagged, answered, deleted, parts"
+    [self _run:[NSString stringWithFormat:@"SELECT uid, sender, receiver, subject, identifier, date, size, isread, flagged, answered, deleted, parts, answers"
         @" FROM message WHERE box=? AND NOT deleted%@ ORDER BY date DESC, uid DESC", where] with:values row:^(sqlite3_stmt *s) {
         MLSummary *m = [MLSummary new];
         m.uid = sqlite3_column_int64(s, 0);
@@ -157,6 +160,7 @@ static NSString *Text(sqlite3_stmt *s, int i) { const char *t = (const char *)sq
         m.date = sqlite3_column_double(s, 5), m.size = sqlite3_column_int64(s, 6);
         m.isRead = sqlite3_column_int(s, 7), m.isFlagged = sqlite3_column_int(s, 8), m.isAnswered = sqlite3_column_int(s, 9);
         m.isDeleted = sqlite3_column_int(s, 10), m.hasParts = sqlite3_column_int(s, 11);
+        if (sqlite3_column_type(s, 12) != SQLITE_NULL) m.references = Text(s, 12);
         [all addObject:m];
     }];
     return all;
@@ -171,8 +175,9 @@ static NSString *Text(sqlite3_stmt *s, int i) { const char *t = (const char *)sq
 - (void)addSummaries:(NSArray *)summaries to:(MLMailbox *)box {
     [self _together:^{
         for (MLSummary *m in summaries)
-            [self _run:@"INSERT OR REPLACE INTO message VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)" with:@[ @(box.number), @((long long)m.uid), m.from ?: @"", m.to ?: @"",
-                m.subject ?: @"", m.identifier ?: @"", @((double)m.date), @((long long)m.size), @(m.isRead), @(m.isFlagged), @(m.isAnswered), @(m.isDeleted), @(m.hasParts) ] row:nil];
+            [self _run:@"INSERT OR REPLACE INTO message (box, uid, sender, receiver, subject, identifier, date, size, isread, flagged, answered, deleted, parts, answers)"
+                @" VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)" with:@[ @(box.number), @((long long)m.uid), m.from ?: @"", m.to ?: @"",
+                m.subject ?: @"", m.identifier ?: @"", @((double)m.date), @((long long)m.size), @(m.isRead), @(m.isFlagged), @(m.isAnswered), @(m.isDeleted), @(m.hasParts), m.references ?: @"" ] row:nil];
     }];
 }
 
@@ -181,6 +186,17 @@ static NSString *Text(sqlite3_stmt *s, int i) { const char *t = (const char *)sq
         for (MLSummary *m in summaries)
             [self _run:@"UPDATE message SET isread=?, flagged=?, answered=?, deleted=? WHERE box=? AND uid=?" with:@[ @(m.isRead), @(m.isFlagged), @(m.isAnswered),
                 @(m.isDeleted), @(box.number), @((long long)m.uid) ] row:nil];
+    }];
+}
+
+- (NSIndexSet *)uidsWithoutReferencesIn:(MLMailbox *)box {
+    NSMutableIndexSet *all = [NSMutableIndexSet indexSet];
+    [self _run:@"SELECT uid FROM message WHERE box=? AND answers IS NULL" with:@[ @(box.number) ] row:^(sqlite3_stmt *s) { [all addIndex:sqlite3_column_int64(s, 0)]; }];
+    return all;
+}
+- (void)setReferences:(NSArray *)summaries in:(MLMailbox *)box {
+    [self _together:^{
+        for (MLSummary *m in summaries) [self _run:@"UPDATE message SET answers=? WHERE box=? AND uid=?" with:@[ m.references ?: @"", @(box.number), @((long long)m.uid) ] row:nil];
     }];
 }
 
